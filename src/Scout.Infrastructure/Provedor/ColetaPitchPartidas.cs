@@ -51,7 +51,7 @@ public partial class ColetaPitch
             return ligacao[id] = exato.Count == 1 ? exato[0] : ColetaBzzoiro.MelhorPar(nome, daLiga);
         }
 
-        int criadas = 0, atualizadas = 0, comEstatistica = 0, semClube = 0, faltando = 0;
+        int criadas = 0, atualizadas = 0, comEstatistica = 0, semClube = 0, faltando = 0, escalacoes = 0;
         foreach (var m in lista.Value.GetProperty("matches").EnumerateArray()
                      .Where(m => Texto(m, "status") == "finished").OrderByDescending(m => Texto(m, "time_utc")))
         {
@@ -110,8 +110,21 @@ public partial class ColetaPitch
                     comEstatistica++;
                 }
             }
+            // Escalação: só sem o Pro (jogo criado sem ele, ou SCOUT_SEM_PRO=1 e o Importador não trouxe) e se ainda não há nenhuma
+            if (partida.Encerrada && (partida.Id < 0 || (criar && !partida.EscalacoesImportadas)) && escalacoes < maxJogos
+                && !await db.Escalacoes.AnyAsync(e => e.PartidaId == partida.Id, ct))
+            {
+                await db.SaveChangesAsync(ct); // o jogo criado precisa existir antes
+                if (await detalhes.Escalacoes(partida, Texto(m, "id")!, ct) is { Count: > 0 } doJogo)
+                {
+                    db.Escalacoes.AddRange(doJogo);
+                    partida.EscalacoesImportadas = true;
+                    escalacoes++;
+                }
+            }
             await db.SaveChangesAsync(ct);
         }
+        log.LogInformation("PitchAPI escalações {Competicao}/{Temporada}: {Escalacoes} jogos", competicaoId, temporada, escalacoes);
         log.LogInformation("PitchAPI jogos {Competicao}/{Temporada}: {Criadas} criados, {Atualizadas} com placar novo, {Estatistica} com estatística, {SemClube} sem clube ligado, {Faltando} que faltam na base (sem criar)",
             competicaoId, temporada, criadas, atualizadas, comEstatistica, semClube, faltando);
         return new(criadas, atualizadas, comEstatistica, semClube, faltando);

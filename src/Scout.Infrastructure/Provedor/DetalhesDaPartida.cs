@@ -10,9 +10,18 @@ namespace Scout.Infrastructure.Provedor;
 /// de uma partida, sob demanda.
 /// Jogo encerrado fica guardado para sempre; jogo em andamento, por 2 minutos.
 /// </summary>
-public class DetalhesDaPartida(ApiFootballClient api, ILogger<DetalhesDaPartida> log) : IDetalhesDaPartida
+public class DetalhesDaPartida(ApiFootballClient api, DetalhesPelaPitch pitch, ILogger<DetalhesDaPartida> log) : IDetalhesDaPartida
 {
+    /// <summary>Do Pro (ou do que ele já deixou guardado); se ele não tiver o jogo, da PitchAPI (item 9 do backlog).</summary>
     public async Task<DetalhesDoProvedor?> Obter(int partidaId, bool encerrada, CancellationToken ct)
+    {
+        // jogo criado sem o Pro (id negativo): só a PitchAPI tem
+        var doPro = partidaId > 0 ? await DoPro(partidaId, encerrada, ct) : null;
+        if (doPro is not null && (doPro.Lados.Count > 0 || doPro.Eventos.Count > 0)) return doPro;
+        return encerrada ? await pitch.Obter(partidaId, ct) ?? doPro : doPro;
+    }
+
+    async Task<DetalhesDoProvedor?> DoPro(int partidaId, bool encerrada, CancellationToken ct)
     {
         try
         {
@@ -29,9 +38,9 @@ public class DetalhesDaPartida(ApiFootballClient api, ILogger<DetalhesDaPartida>
             }
             return Ler(escalacoes, eventos, jogadores);
         }
-        catch (Exception e) when (e is not OperationCanceledException and not CotaEsgotadaException)
+        catch (Exception e) when (e is not OperationCanceledException)
         {
-            log.LogWarning(e, "Detalhes da partida {Partida} indisponíveis", partidaId);
+            log.LogWarning(e, "Detalhes da partida {Partida} indisponíveis no Pro", partidaId);
             return null;
         }
     }

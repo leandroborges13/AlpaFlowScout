@@ -93,6 +93,22 @@ try
             break;
         }
 
+        case "detalhes-pitch" when args.Length >= 2 && int.TryParse(args[1], out var partidaD):
+        {
+            // escalação e lances de um jogo pela PitchAPI, como a tela e o pós-jogo leriam sem o Pro
+            var d = await sp.GetRequiredService<DetalhesPelaPitch>().Obter(partidaD, cts.Token);
+            if (d is null) { Console.WriteLine("A PitchAPI não tem este jogo."); break; }
+            foreach (var l in d.Lados)
+            {
+                Console.WriteLine($"{l.Time} ({l.Esquema}, téc. {l.Treinador})");
+                foreach (var j in l.Titulares) Console.WriteLine($"  {j.Nome} [{j.Id?.ToString() ?? "sem id"}] {j.Funcao}");
+                Console.WriteLine($"  reservas: {string.Join(", ", l.Reservas.Select(j => j.Nome + (j.Id is null ? "*" : "")))}");
+            }
+            foreach (var e in d.Eventos) Console.WriteLine($"{e.Minuto}'{(e.Acrescimo is { } a ? "+" + a : "")} {e.Tipo}: {e.Jogador}{(e.Outro is null ? "" : " / " + e.Outro)}{(e.Detalhe is null ? "" : " (" + e.Detalhe + ")")}");
+            Console.WriteLine($"{d.Jogadores?.Count ?? 0} atletas com números do jogo");
+            break;
+        }
+
         case "comparar-pitch" when args.Length >= 3 && int.TryParse(args[1], out var ligaK) && int.TryParse(args[2], out var temporadaK):
             // os jogos que o Pro trouxe, lado a lado com a PitchAPI (não grava nada)
             foreach (var linha in await sp.GetRequiredService<ColetaPitch>().Comparar(ligaK, temporadaK, args.Length >= 4 && int.TryParse(args[3], out var nk) ? nk : 20, cts.Token))

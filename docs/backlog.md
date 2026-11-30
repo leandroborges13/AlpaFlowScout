@@ -426,9 +426,16 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
           Brasil criada pela Bzzoiro ganhou palpite (Grêmio 24%) e imagem do link.
         - **Se o Pro voltar** (FEITO em 29/11): o Importador junta o jogo criado sem o Pro (id negativo) ao do Pro, levando
           palpite, roteiro, estatística, desempenhos e estilo. Teste local: final da Copa do Brasil -1 → 1649553.
+        - **Escalação e lances FEITOS em 30/11/2026** (DetalhesPelaPitch: /lineups, /events e /players): a tela do jogo, o pós-jogo
+          e o "Comentar o jogo" leem do Pro e, se ele não tiver o jogo, da PitchAPI. A posição no campo (pitch_x/pitch_y) vira a
+          grade da API-Football pelo esquema (4-2-3-1 = 4, 2, 3, 1; coluna 1 = esquerda), então a FuncaoTatica segue igual. Sem o
+          Pro, a coleta também grava a escalação na tabela (só atleta ligado). Comando `detalhes-pitch <partida>`. Galo x Vasco:
+          22 titulares, 21 ligados (Léo, goleiro do Vasco, não), funções certas (Natanael lateral direito, Lodi esquerdo).
+          Limites: a PitchAPI não diz quem deu a assistência (só deduzida quando o time fez 1 gol e 1 atleta tem assistência);
+          técnico só com o nome (sem id, não entra na carreira do treinador).
         - **Para desligar o Pro:** SCOUT_SEM_PRO=1 no .env e no compose do alpaflow-casa e tirar o APIFOOTBALL_KEY (ou deixar: o
-          Importador falha por liga e segue). Ainda dependem do Pro: escalação/função tática, lances (gols com autor no pós-jogo),
-          elenco e estatística da temporada do atleta (passo 3), placar ao vivo.
+          Importador falha por liga e segue). Ainda dependem do Pro: elenco e estatística da temporada do atleta (passo 3), atleta novo e
+          placar ao vivo.
      3. Somar a temporada a partir dos jogos (hoje vem pronta do /players da API-Football).
      4. O que a PitchAPI não tem (conferido em 08/11): copas (Copa do Brasil, Libertadores, Sul-Americana; no Brasil só tem
         Série A, Série B e Paulistão), data de nascimento (regra dos 18) e elenco do time (/teams/{id}/squad dá 404).
