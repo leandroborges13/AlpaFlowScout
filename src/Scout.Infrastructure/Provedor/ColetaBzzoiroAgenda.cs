@@ -22,7 +22,11 @@ public partial class ColetaBzzoiro
         [94] = [2], [262] = [19, 20], [253] = [18], [307] = [17],
     };
     /// <summary>Nomes da Bzzoiro que não lembram o nosso (nome sem acento e pontuação, como em <see cref="PitchApi.Nome"/>).</summary>
-    static readonly Dictionary<string, string> Apelidos = new() { ["athletico"] = "atleticoparanaense", ["athleticopr"] = "atleticoparanaense" };
+    static readonly Dictionary<string, string> Apelidos = new()
+    {
+        ["athletico"] = "atleticoparanaense", ["athleticopr"] = "atleticoparanaense",
+        ["altaawoun"] = "altaawon", ["alqadsiah"] = "alqadisiyahfc", ["alhazem"] = "alhazm", ["gimnasiayesgrima"] = "gimnasialp",
+    };
 
     // Sem par na Bzzoiro: Série C (75), Rússia (235), Ucrânia (333), Emirados (301) e Catar (305).
 
