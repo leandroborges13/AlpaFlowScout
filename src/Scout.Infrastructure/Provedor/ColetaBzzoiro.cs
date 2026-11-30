@@ -17,7 +17,7 @@ public record ResultadoNascimentos(int Clubes, int ClubesLigados, int SemData, i
 /// quem o provedor principal deixou sem (sem data, o atleta fica fora das análises pela regra dos 18 anos).
 /// Os ids são outros: o clube é ligado pelo nome e o atleta pelo nome entre os do clube (<see cref="LigarNomes"/>).
 /// </summary>
-public class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfiguration config, ILogger<ColetaBzzoiro> log)
+public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfiguration config, ILogger<ColetaBzzoiro> log)
 {
     public const string Fonte = "Bzzoiro (sports.bzzoiro.com)";
     /// <summary>Série A, Série B, Copa do Brasil, Libertadores e Sul-Americana na Bzzoiro.</summary>

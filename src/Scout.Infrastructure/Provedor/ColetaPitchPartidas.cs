@@ -60,9 +60,7 @@ public partial class ColetaPitch
             var fora = Clube(m.GetProperty("away_team"));
             var partida = Achar(m, partidas, clubes)
                 ?? (casa is null || fora is null ? null
-                    // mesmo confronto: perto da data, ou ainda sem resultado na nossa base (jogo adiado)
-                    : partidas.Where(p => p.MandanteId == casa && p.VisitanteId == fora && (Math.Abs((p.Data - quando).TotalHours) <= 36 || !p.Encerrada))
-                        .OrderBy(p => Math.Abs((p.Data - quando).TotalHours)).FirstOrDefault());
+                    : MesmoConfronto(partidas, casa.Value, fora.Value, quando));
             if (partida is null)
             {
                 if (casa is null || fora is null) { semClube++; continue; }
@@ -167,6 +165,11 @@ public partial class ColetaPitch
         r.AddRange(difs.Select(d => $"  {d.Key}: {d.Value.Average():0.0#} (iguais em {d.Value.Count(v => v < 0.005)} de {d.Value.Count})"));
         return r;
     }
+
+    /// <summary>O nosso jogo com o mesmo mandante e visitante: perto da data (36 h) ou ainda sem resultado (jogo adiado).</summary>
+    public static Partida? MesmoConfronto(IEnumerable<Partida> partidas, int casa, int fora, DateTime quando) =>
+        partidas.Where(p => p.MandanteId == casa && p.VisitanteId == fora && (Math.Abs((p.Data - quando).TotalHours) <= 36 || !p.Encerrada))
+            .OrderBy(p => Math.Abs((p.Data - quando).TotalHours)).FirstOrDefault();
 
     static EstatisticaPartida Nova(int partidaId, int clubeId, EstatisticaPitch s) => new()
     {

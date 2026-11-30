@@ -100,6 +100,7 @@ public class Importador(ApiFootballClient api, ScoutDbContext db, ILogger<Import
             partida.GolsVisitante = Int(f, "goals", "away");
         }
         await db.SaveChangesAsync(ct);
+        await JuntarJogosCriadosSemPro(partidas, ct);
 
         if (comEscalacoes)
         {
@@ -116,6 +117,47 @@ public class Importador(ApiFootballClient api, ScoutDbContext db, ILogger<Import
 
         return new ResultadoImportacao(competicao.Nome, temporada, times.Count, vistos.Select(v => v.Item1).Distinct().Count(),
             vistos.Count, partidas.Count, partidas.Values.Count(x => x.EscalacoesImportadas));
+    }
+
+    /// <summary>
+    /// O Pro voltou e trouxe um jogo que a PitchAPI ou a Bzzoiro já tinham criado (id negativo, ver ColetarPartidas e ColetarAgenda):
+    /// o que estava no jogo criado (palpite, roteiro, estatística, desempenhos, estilo) passa para o jogo do Pro, e o criado sai.
+    /// </summary>
+    async Task JuntarJogosCriadosSemPro(Dictionary<int, Partida> partidas, CancellationToken ct)
+    {
+        foreach (var criada in partidas.Values.Where(p => p.Id < 0).ToList())
+        {
+            var real = ColetaPitch.MesmoConfronto(partidas.Values.Where(p => p.Id > 0), criada.MandanteId, criada.VisitanteId, criada.Data);
+            if (real is null) continue;
+            int de = criada.Id, para = real.Id;
+            if (!await db.Palpites.AnyAsync(x => x.PartidaId == para, ct)) await db.Palpites.Where(x => x.PartidaId == de).ExecuteUpdateAsync(u => u.SetProperty(x => x.PartidaId, para), ct);
+            if (!await db.RoteirosPosJogo.AnyAsync(x => x.PartidaId == para, ct)) await db.RoteirosPosJogo.Where(x => x.PartidaId == de).ExecuteUpdateAsync(u => u.SetProperty(x => x.PartidaId, para), ct);
+            if (!await db.EstatisticasPartida.AnyAsync(x => x.PartidaId == para, ct))
+            {
+                await db.EstatisticasPartida.Where(x => x.PartidaId == de).ExecuteUpdateAsync(u => u.SetProperty(x => x.PartidaId, para), ct);
+                real.EstatisticasImportadas = criada.EstatisticasImportadas;
+                real.XgLido = criada.XgLido;
+            }
+            if (!await db.DesempenhosAvancados.AnyAsync(x => x.PartidaId == para, ct))
+            {
+                await db.DesempenhosAvancados.Where(x => x.PartidaId == de).ExecuteUpdateAsync(u => u.SetProperty(x => x.PartidaId, para), ct);
+                real.PitchImportada |= criada.PitchImportada;
+            }
+            if (!await db.EstilosNoJogo.AnyAsync(x => x.PartidaId == para, ct)) await db.EstilosNoJogo.Where(x => x.PartidaId == de).ExecuteUpdateAsync(u => u.SetProperty(x => x.PartidaId, para), ct);
+            real.PitchId ??= criada.PitchId;
+            real.BzzoiroId ??= criada.BzzoiroId;
+            real.BzzoiroImportada |= criada.BzzoiroImportada;
+            // o que não passou (o jogo do Pro já tinha) sai junto com o criado
+            await db.Palpites.Where(x => x.PartidaId == de).ExecuteDeleteAsync(ct);
+            await db.RoteirosPosJogo.Where(x => x.PartidaId == de).ExecuteDeleteAsync(ct);
+            await db.EstatisticasPartida.Where(x => x.PartidaId == de).ExecuteDeleteAsync(ct);
+            await db.DesempenhosAvancados.Where(x => x.PartidaId == de).ExecuteDeleteAsync(ct);
+            await db.EstilosNoJogo.Where(x => x.PartidaId == de).ExecuteDeleteAsync(ct);
+            db.Partidas.Remove(criada);
+            await db.SaveChangesAsync(ct);
+            partidas.Remove(de);
+            log.LogInformation("  jogo criado sem o Pro ({De}) juntado ao do Pro ({Para})", de, para);
+        }
     }
 
     /// <summary>

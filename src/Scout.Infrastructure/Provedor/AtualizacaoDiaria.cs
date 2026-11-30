@@ -50,6 +50,19 @@ public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration conf
                     log.LogError(e, "Falha ao atualizar a liga {Liga}/{Temporada}", liga, temporada);
                 }
             }
+            // A agenda pela Bzzoiro: placar que o Pro não trouxe e, sem o Pro (SCOUT_SEM_PRO=1), os jogos marcados e as remarcações
+            foreach (var (liga, temporada) in competicoes.Where(c => ColetaBzzoiro.LigasDaAgenda.ContainsKey(c.Liga)))
+            {
+                try
+                {
+                    using var escopo = escopos.CreateScope();
+                    await escopo.ServiceProvider.GetRequiredService<ColetaBzzoiro>().ColetarAgenda(liga, temporada, 7, 45, config["SCOUT_SEM_PRO"] == "1", ct);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    log.LogError(e, "Falha na agenda da Bzzoiro {Liga}/{Temporada}", liga, temporada);
+                }
+            }
             // Depois da API-Football, o desempenho avançado na PitchAPI (só ligas que ela cobre; até 150 jogos por dia, ~300 consultas)
             foreach (var (liga, temporada) in competicoes.Where(c => PitchApi.Ligas.ContainsKey(c.Liga)))
             {

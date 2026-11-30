@@ -415,10 +415,20 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
         - **Comparação (`comparar-pitch <liga> <temporada> [n]`, 29/11):** Série A, 15 jogos: placar igual em 15; no alvo,
           escanteios e faltas iguais em 30 de 30; finalizações em 27 de 30 (diferença de 1); posse em 26 de 30; xG com
           diferença média de 0,02. Teste local: 31 jogos de 07 a 29/11 ganharam placar e estatística pela PitchAPI.
-        - **Limites:** a PitchAPI só lista jogo encerrado (sem tabela de jogos futuros: o "próximo jogo" e o palpite dependem da
-          Bzzoiro ou do Pro); escalação e lances ainda não (a /lineups tem titulares com pitch_x/pitch_y e a /events tem gols,
-          mas a escalação precisa virar a grade da API-Football para a FuncaoTatica). Se o Pro voltar, um jogo criado pela
-          PitchAPI (id negativo) fica duplicado: ainda falta juntar os dois.
+        - **Limites:** a PitchAPI só lista jogo encerrado; escalação e lances ainda não (a /lineups tem titulares com
+          pitch_x/pitch_y e a /events tem gols, mas a escalação precisa virar a grade da API-Football para a FuncaoTatica).
+        - **Agenda pela Bzzoiro FEITA em 29/11/2026** (ColetaBzzoiro.ColetarAgenda; na AtualizacaoDiaria, 7 dias para trás e 45 à
+          frente, e pelo comando `agenda-bzzoiro <liga> <temporada> [dias] [criar]`): jogos marcados com rodada ("Regular
+          Season - N", como o Pro) ou fase da copa, placar de jogo encerrado sem resultado (inclusive copas) e, sem o Pro, jogo
+          novo e remarcação. Ligas: Série A e B, Copa do Brasil, Libertadores, Sul-Americana, Argentina, Colômbia, Equador,
+          Portugal, México (Apertura e Clausura), MLS e Arábia. Sem par na Bzzoiro: Série C, Rússia, Ucrânia, Emirados e Catar.
+          Teste local: Série A com todos os clubes ligados (apelido "Athletico" = Atletico Paranaense); a final da Copa do
+          Brasil criada pela Bzzoiro ganhou palpite (Grêmio 24%) e imagem do link.
+        - **Se o Pro voltar** (FEITO em 29/11): o Importador junta o jogo criado sem o Pro (id negativo) ao do Pro, levando
+          palpite, roteiro, estatística, desempenhos e estilo. Teste local: final da Copa do Brasil -1 → 1649553.
+        - **Para desligar o Pro:** SCOUT_SEM_PRO=1 no .env e no compose do alpaflow-casa e tirar o APIFOOTBALL_KEY (ou deixar: o
+          Importador falha por liga e segue). Ainda dependem do Pro: escalação/função tática, lances (gols com autor no pós-jogo),
+          elenco e estatística da temporada do atleta (passo 3), placar ao vivo.
      3. Somar a temporada a partir dos jogos (hoje vem pronta do /players da API-Football).
      4. O que a PitchAPI não tem (conferido em 08/11): copas (Copa do Brasil, Libertadores, Sul-Americana; no Brasil só tem
         Série A, Série B e Paulistão), data de nascimento (regra dos 18) e elenco do time (/teams/{id}/squad dá 404).

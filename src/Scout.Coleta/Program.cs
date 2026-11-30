@@ -83,6 +83,16 @@ try
             break;
         }
 
+        case "agenda-bzzoiro" when args.Length >= 3 && int.TryParse(args[1], out var ligaA) && int.TryParse(args[2], out var temporadaA):
+        {
+            // jogos marcados e placares pela Bzzoiro; "criar" no fim cria os que faltam e acerta remarcações (só sem o Pro)
+            await sp.GetRequiredService<ScoutDbContext>().Database.MigrateAsync(cts.Token);
+            var diasA = args.Length >= 4 && int.TryParse(args[3], out var da) ? da : 45;
+            var ra = await sp.GetRequiredService<ColetaBzzoiro>().ColetarAgenda(ligaA, temporadaA, 7, diasA, args.Contains("criar"), cts.Token);
+            Console.WriteLine($"Bzzoiro agenda: {ra.Criadas} criados, {ra.Placares} placares, {ra.Remarcadas} remarcados, {ra.SemClube} sem clube ligado, {ra.Faltando} faltando na base");
+            break;
+        }
+
         case "comparar-pitch" when args.Length >= 3 && int.TryParse(args[1], out var ligaK) && int.TryParse(args[2], out var temporadaK):
             // os jogos que o Pro trouxe, lado a lado com a PitchAPI (não grava nada)
             foreach (var linha in await sp.GetRequiredService<ColetaPitch>().Comparar(ligaK, temporadaK, args.Length >= 4 && int.TryParse(args[3], out var nk) ? nk : 20, cts.Token))
