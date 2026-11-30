@@ -80,7 +80,7 @@ public partial class ColetaPitch
                 partidas.Add(partida);
                 criadas++;
             }
-            else if (!partida.Encerrada || partida.GolsMandante is null)
+            else if ((!partida.Encerrada || partida.GolsMandante is null) && Inteiro(m, "score_home") is not null && Inteiro(m, "score_away") is not null)
             {
                 // o nosso está "a jogar" (o Pro não atualizou): o placar vem da PitchAPI, no lado certo
                 var invertido = casa is not null && casa == partida.VisitanteId;

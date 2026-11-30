@@ -101,8 +101,10 @@ public partial class ColetaBzzoiro
                     continue;
                 }
                 partida.BzzoiroId ??= Int(ev, "id");
-                if (jogo.Encerrado && (!partida.Encerrada || partida.GolsMandante is null))
+                if (jogo.Encerrado && jogo.GolsCasa is not null && jogo.GolsFora is not null && (!partida.Encerrada || partida.GolsMandante is null))
                 {
+                    log.LogInformation("  placar pela Bzzoiro: {Id} {Data:dd/MM} {Casa} {GC} x {GF} {Fora} (estava {Status})",
+                        partida.Id, partida.Data, nomes[partida.MandanteId], jogo.GolsCasa, jogo.GolsFora, nomes[partida.VisitanteId], partida.Status);
                     partida.Status = jogo.Status;
                     partida.GolsMandante = jogo.GolsCasa;
                     partida.GolsVisitante = jogo.GolsFora;
