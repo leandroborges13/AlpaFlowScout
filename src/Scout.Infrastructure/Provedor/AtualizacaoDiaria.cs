@@ -9,6 +9,7 @@ namespace Scout.Infrastructure.Provedor;
 /// Importa as rodadas novas uma vez por dia. Configuração:
 ///   SCOUT_ATUALIZAR=71:2026,72:2026,75:2026   (liga:temporada)
 ///   SCOUT_ATUALIZAR_HORA=6                      (hora de Brasília)
+///   SCOUT_SEM_PRO=1                             (sem o Pro da API-Football: a PitchAPI cria os jogos que faltarem)
 /// Sem SCOUT_ATUALIZAR, não faz nada (útil no ambiente local).
 /// </summary>
 public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration config, ILogger<AtualizacaoDiaria> log) : BackgroundService
@@ -56,6 +57,8 @@ public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration conf
                 {
                     using var escopo = escopos.CreateScope();
                     var pitch = escopo.ServiceProvider.GetRequiredService<ColetaPitch>();
+                    // placar e estatística do time quando o Pro não trouxe (com o Pro ativo, quase sempre não faz nada)
+                    await pitch.ColetarPartidas(liga, temporada, 150, ct, config["SCOUT_SEM_PRO"] == "1"); // SCOUT_SEM_PRO=1: cria os jogos que o Pro não trouxe
                     await pitch.Coletar(liga, temporada, 150, ct);
                     await pitch.ColetarEstilos(liga, temporada, 150, ct); // métricas de time (pressão, recuperações altas...)
                 }

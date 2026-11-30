@@ -72,6 +72,23 @@ try
             Console.WriteLine($"PitchAPI: {rp.Jogos} jogos, {rp.Ligados}/{rp.Atletas} atletas ligados ao cadastro, {rp.SemPar} jogos sem par na base");
             break;
 
+        case "partidas-pitch" when args.Length >= 3 && int.TryParse(args[1], out var ligaJ) && int.TryParse(args[2], out var temporadaJ):
+        {
+            // placar e estatística do time pela PitchAPI (item 9: seguir sem o Pro da API-Football)
+            await sp.GetRequiredService<ScoutDbContext>().Database.MigrateAsync(cts.Token);
+            var maxJ = args.Length >= 4 && int.TryParse(args[3], out var mj) ? mj : 400;
+            // "criar" no fim cria os jogos que faltam na base (só sem o Pro); sem ele, só mostra quais seriam
+            var rj = await sp.GetRequiredService<ColetaPitch>().ColetarPartidas(ligaJ, temporadaJ, maxJ, cts.Token, args.Contains("criar"));
+            Console.WriteLine($"PitchAPI jogos: {rj.Criadas} criados, {rj.Atualizadas} com placar novo, {rj.ComEstatistica} com estatística do time, {rj.SemClube} sem clube ligado, {rj.Faltando} faltando na base");
+            break;
+        }
+
+        case "comparar-pitch" when args.Length >= 3 && int.TryParse(args[1], out var ligaK) && int.TryParse(args[2], out var temporadaK):
+            // os jogos que o Pro trouxe, lado a lado com a PitchAPI (não grava nada)
+            foreach (var linha in await sp.GetRequiredService<ColetaPitch>().Comparar(ligaK, temporadaK, args.Length >= 4 && int.TryParse(args[3], out var nk) ? nk : 20, cts.Token))
+                Console.WriteLine(linha);
+            break;
+
         case "pitch-estilos" when args.Length >= 3 && int.TryParse(args[1], out var ligaE) && int.TryParse(args[2], out var temporadaE):
             await sp.GetRequiredService<ScoutDbContext>().Database.MigrateAsync(cts.Token);
             var maxE = args.Length >= 4 && int.TryParse(args[3], out var me) ? me : 400;

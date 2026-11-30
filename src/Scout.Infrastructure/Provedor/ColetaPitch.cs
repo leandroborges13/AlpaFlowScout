@@ -19,7 +19,7 @@ public record ResultadoColetaPitch(int Jogos, int Atletas, int Ligados, int SemP
 /// por jogo. Liga o jogo da PitchAPI ao nosso pela data e pelo nome dos times, e o atleta pelo nome entre os do clube
 /// (<see cref="LigarNomes"/>). Jogo já coletado não é buscado de novo. A PitchAPI não publica cota: vai devagar e para no 429.
 /// </summary>
-public class ColetaPitch(HttpClient http, ScoutDbContext db, IConfiguration config, ILogger<ColetaPitch> log)
+public partial class ColetaPitch(HttpClient http, ScoutDbContext db, IConfiguration config, ILogger<ColetaPitch> log)
 {
     const int IntervaloMs = 800;
 

@@ -407,6 +407,18 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
         API-Football (até 150 jogos/dia) e pelo comando `pitch <liga> <temporada> [max]` do Scout.Coleta. Teste local: 10 jogos,
         250 de 254 atletas ligados ao cadastro (os 4 restantes ficam sem ligação de propósito, na dúvida não liga).
      2. Placar, escalação, lances e estatísticas do time por jogo pela PitchAPI, no lugar das 3-4 consultas por jogo.
+        **Placar e estatística do time FEITOS em 29/11/2026** (ColetaPitch.ColetarPartidas; roda na AtualizacaoDiaria antes da
+        coleta dos atletas e pelo comando `partidas-pitch <liga> <temporada> [max] [criar]`): preenche o placar do jogo que ficou
+        sem resultado e grava a estatística do time (/v1/matches/{id}/stats: posse, finalizações, no alvo, na área, escanteios,
+        faltas, impedimentos, cartões, defesas, passes, xG). Só cria jogo que falta na base com `criar` ou SCOUT_SEM_PRO=1
+        (id negativo, para não bater com a API-Football); com o Pro ativo, só mostra os que faltariam.
+        - **Comparação (`comparar-pitch <liga> <temporada> [n]`, 29/11):** Série A, 15 jogos: placar igual em 15; no alvo,
+          escanteios e faltas iguais em 30 de 30; finalizações em 27 de 30 (diferença de 1); posse em 26 de 30; xG com
+          diferença média de 0,02. Teste local: 31 jogos de 07 a 29/11 ganharam placar e estatística pela PitchAPI.
+        - **Limites:** a PitchAPI só lista jogo encerrado (sem tabela de jogos futuros: o "próximo jogo" e o palpite dependem da
+          Bzzoiro ou do Pro); escalação e lances ainda não (a /lineups tem titulares com pitch_x/pitch_y e a /events tem gols,
+          mas a escalação precisa virar a grade da API-Football para a FuncaoTatica). Se o Pro voltar, um jogo criado pela
+          PitchAPI (id negativo) fica duplicado: ainda falta juntar os dois.
      3. Somar a temporada a partir dos jogos (hoje vem pronta do /players da API-Football).
      4. O que a PitchAPI não tem (conferido em 08/11): copas (Copa do Brasil, Libertadores, Sul-Americana; no Brasil só tem
         Série A, Série B e Paulistão), data de nascimento (regra dos 18) e elenco do time (/teams/{id}/squad dá 404).
