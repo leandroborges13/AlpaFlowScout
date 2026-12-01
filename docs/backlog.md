@@ -433,6 +433,7 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
           22 titulares, 21 ligados (Léo, goleiro do Vasco, não), funções certas (Natanael lateral direito, Lodi esquerdo).
           Limites: a PitchAPI não diz quem deu a assistência (só deduzida quando o time fez 1 gol e 1 atleta tem assistência);
           técnico só com o nome (sem id, não entra na carreira do treinador).
+        - **Publicado no alpaflow-casa em 01/12/2026:** cartoes-pitch (311 jogos) e buracos-bzzoiro rodados. Achado: 21 jogos vinham marcados como importados da PitchAPI sem nenhum atleta (o do Galo em 14/11 entre eles); agora os buracos pegam esses também (+18 jogos). Produção x Pro (Série A 2026, 734 atletas): jogos 11.250 x 11.403, gols 927 x 939, assist. 637 x 643, amarelos 1.636 x 1.665, pênaltis iguais; defesas 2.139 x 2.366 e gols sofridos 843 x 897 (goleiros sem ligação). Faltam 3 jogos sem par na Bzzoiro (dois são 132 x 134).
         - **Para desligar o Pro:** SCOUT_SEM_PRO=1 no .env e no compose do alpaflow-casa e tirar o APIFOOTBALL_KEY (ou deixar: o
           Importador falha por liga e segue). Ainda dependem do Pro: elenco e estatística da temporada do atleta (passo 3), atleta novo e
           placar ao vivo.
