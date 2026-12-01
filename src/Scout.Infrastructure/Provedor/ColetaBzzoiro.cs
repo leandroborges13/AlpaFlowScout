@@ -131,13 +131,56 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         return new(jogos, atletas, ligados, semPar);
     }
 
+    /// <summary>
+    /// Jogos de liga que a PitchAPI não tem (ex.: Série A 2026 de 16/07 a 09/08, 38 jogos): o desempenho dos atletas pela Bzzoiro,
+    /// para a temporada somada pelos jogos (<see cref="TemporadaPelosJogos"/>) não ficar com buraco. Uma consulta por jogo.
+    /// </summary>
+    public async Task<ResultadoColetaPitch> ColetarBuracos(int competicaoId, int temporada, int maxJogos, CancellationToken ct)
+    {
+        var chave = config["BZZOIRO_KEY"];
+        if (string.IsNullOrWhiteSpace(chave) || !LigasDaAgenda.TryGetValue(competicaoId, out var ligasBz)) return new(0, 0, 0, 0);
+        var faltam = await db.Partidas.Where(p => p.CompeticaoId == competicaoId && p.Temporada == temporada
+            && (p.Status == "FT" || p.Status == "AET" || p.Status == "PEN") && !p.PitchImportada && !p.BzzoiroImportada).ToListAsync(ct);
+        if (faltam.Count == 0) return new(0, 0, 0, 0);
+        var clubes = await db.Clubes.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
+
+        int jogos = 0, atletas = 0, ligados = 0, semPar = 0;
+        var de = faltam.Min(p => p.Data).AddDays(-1).ToString("yyyy-MM-dd");
+        var ate = faltam.Max(p => p.Data).AddDays(1).ToString("yyyy-MM-dd");
+        foreach (var ligaBz in ligasBz)
+        {
+            var eventos = (await TodasAsPaginas($"/api/events/?league={ligaBz}&date_from={de}&date_to={ate}", chave, ct))
+                .Where(e => Texto(e, "status") == "finished").ToList();
+            foreach (var partida in faltam.Where(p => !p.BzzoiroImportada).OrderByDescending(p => p.Data))
+            {
+                if (jogos >= maxJogos) break;
+                var ev = eventos.FirstOrDefault(e =>
+                    DateTime.TryParse(Texto(e, "event_date"), System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.AdjustToUniversal, out var quando)
+                    && Math.Abs((partida.Data - quando).TotalHours) <= 3
+                    && (MesmoClube(clubes.GetValueOrDefault(partida.MandanteId, ""), Texto(e, "home_team") ?? "", null)
+                        || MesmoClube(clubes.GetValueOrDefault(partida.VisitanteId, ""), Texto(e, "away_team") ?? "", null)));
+                if (ev.ValueKind != JsonValueKind.Object || Int(ev, "id") is not { } idBz) { semPar++; continue; }
+                var stats = await TodasAsPaginas($"/api/player-stats/?event={idBz}", chave, ct);
+                if (stats.Count == 0) continue;
+                var (n, l) = await GravarCopa(partida, stats, clubes, ct);
+                partida.BzzoiroId = idBz;
+                partida.BzzoiroImportada = true;
+                await db.SaveChangesAsync(ct);
+                jogos++; atletas += n; ligados += l;
+            }
+        }
+        log.LogInformation("Bzzoiro buracos da PitchAPI {Competicao}/{Temporada}: {Jogos} de {Faltam} jogos, {Ligados}/{Atletas} atletas ligados, {SemPar} sem par",
+            competicaoId, temporada, jogos, faltam.Count, ligados, atletas, semPar);
+        return new(jogos, atletas, ligados, semPar);
+    }
+
     async Task<(int Atletas, int Ligados)> GravarCopa(Domain.Partida partida, List<JsonElement> stats, Dictionary<int, string> clubes, CancellationToken ct)
     {
+        var times = TimesDoJogo(stats.Select(s => s.TryGetProperty("player", out var p) ? Texto(p, "team") : null),
+            clubes.GetValueOrDefault(partida.MandanteId, ""), clubes.GetValueOrDefault(partida.VisitanteId, ""));
         int? Clube(string? time) =>
-            time is null ? null
-            : MesmoClube(clubes.GetValueOrDefault(partida.MandanteId, ""), time, null) ? partida.MandanteId
-            : MesmoClube(clubes.GetValueOrDefault(partida.VisitanteId, ""), time, null) ? partida.VisitanteId
-            : null;
+            time is null || !times.TryGetValue(time, out var lado) ? null : lado ? partida.MandanteId : partida.VisitanteId;
         var ids = new[] { partida.MandanteId, partida.VisitanteId };
         var candidatos = (await db.Estatisticas.Where(e => ids.Contains(e.ClubeId) && e.Temporada == partida.Temporada)
                 .Select(e => new { e.ClubeId, e.AtletaId, e.Atleta.Nome, e.Atleta.NomeCompleto }).ToListAsync(ct))
@@ -277,6 +320,27 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
     }
 
     /// <summary>"Atletico-MG" = "Atlético Mineiro"/"Atlético-MG"; "RB Bragantino" = "Red Bull Bragantino"/"Bragantino".</summary>
+    /// <summary>
+    /// Nome do time na Bzzoiro → mandante (true) ou visitante (false). Quando só um lado casa pelo nome (ex.: "Atlético Mineiro" x
+    /// "Atletico-MG" não casa), o outro nome do jogo é o do outro lado.
+    /// </summary>
+    public static Dictionary<string, bool> TimesDoJogo(IEnumerable<string?> nomes, string mandante, string visitante)
+    {
+        var distintos = nomes.Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!).Distinct().ToList();
+        var r = new Dictionary<string, bool>();
+        foreach (var n in distintos)
+        {
+            if (MesmoClube(mandante, n, null)) r[n] = true;
+            else if (MesmoClube(visitante, n, null)) r[n] = false;
+        }
+        if (distintos.Count == 2 && r.Count == 1)
+        {
+            var (achado, lado) = r.First();
+            r[distintos.First(n => n != achado)] = !lado;
+        }
+        return r;
+    }
+
     public static bool MesmoClube(string nosso, string nome, string? curto)
     {
         var n = PitchApi.Nome(nosso);

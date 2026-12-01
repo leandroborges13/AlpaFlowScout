@@ -58,12 +58,15 @@ public partial class ColetaPitch(HttpClient http, ScoutDbContext db, IConfigurat
                 avancado = SemAvancado; // sem a parte avançada (xT, VAEP...): grava o básico do jogo
             }
 
+            // cartões só vêm nos lances (o /players não tem): sem os lances, o jogo é gravado sem cartão
+            var lances = await Buscar($"/v1/matches/{id}/events", chave, ct);
+
             var times = new Dictionary<string, int>
             {
                 [Texto(m, "home_team", "id") ?? "casa"] = partida.MandanteId,
                 [Texto(m, "away_team", "id") ?? "fora"] = partida.VisitanteId,
             };
-            var (n, l) = await Gravar(partida, basico.Value, avancado.Value, times, ct);
+            var (n, l) = await Gravar(partida, basico.Value, avancado.Value, times, Cartoes(lances), ct);
             partida.PitchId = id;
             partida.PitchImportada = true;
             await db.SaveChangesAsync(ct);
@@ -146,7 +149,62 @@ public partial class ColetaPitch(HttpClient http, ScoutDbContext db, IConfigurat
             && (clubes.GetValueOrDefault(p.MandanteId) == casa || clubes.GetValueOrDefault(p.VisitanteId) == fora));
     }
 
-    async Task<(int Atletas, int Ligados)> Gravar(Partida partida, JsonElement basico, JsonElement avancado, Dictionary<string, int> times, CancellationToken ct)
+    /// <summary>
+    /// Cartões dos jogos coletados antes de a coleta buscar os lances (01/12/2026): uma consulta (/events) por jogo, só onde o
+    /// desempenho ainda não tem "cards" no Bruto.
+    /// </summary>
+    public async Task<int> ColetarCartoes(int competicaoId, int temporada, int maxJogos, CancellationToken ct)
+    {
+        var chave = config["PITCHAPI_KEY"];
+        if (string.IsNullOrWhiteSpace(chave)) return 0;
+        var semCartao = await db.DesempenhosAvancados
+            .Where(d => d.Fonte == "PitchAPI" && db.Partidas.Any(p => p.Id == d.PartidaId && p.CompeticaoId == competicaoId && p.Temporada == temporada))
+            .ToListAsync(ct);
+        var porJogo = semCartao.Where(d => !d.Bruto.Contains("\"cards\"")).GroupBy(d => d.PartidaId).ToList();
+        var pitchIds = await db.Partidas.Where(p => p.CompeticaoId == competicaoId && p.Temporada == temporada && p.PitchId != null)
+            .ToDictionaryAsync(p => p.Id, p => p.PitchId!, ct);
+        int jogos = 0;
+        foreach (var g in porJogo)
+        {
+            if (jogos >= maxJogos || !pitchIds.TryGetValue(g.Key, out var id)) continue;
+            var cartoes = Cartoes(await Buscar($"/v1/matches/{id}/events", chave, ct));
+            if (cartoes is null) { if (naoAchou) continue; break; }
+            foreach (var d in g)
+            {
+                var bruto = JsonNode.Parse(d.Bruto) as JsonObject ?? new JsonObject();
+                var (a, v) = cartoes.GetValueOrDefault(d.JogadorFonteId);
+                bruto["cards"] = new JsonObject { ["yellow"] = a, ["red"] = v };
+                d.Bruto = bruto.ToJsonString();
+            }
+            await db.SaveChangesAsync(ct);
+            jogos++;
+        }
+        log.LogInformation("PitchAPI cartões {Competicao}/{Temporada}: {Jogos} jogos", competicaoId, temporada, jogos);
+        return jogos;
+    }
+
+    /// <summary>
+    /// Cartões de cada jogador (id da PitchAPI) pelos lances do jogo: o segundo amarelo conta como vermelho, como no Pro.
+    /// Nulo quando não vieram os lances (não dá para dizer que foram zero).
+    /// </summary>
+    public static Dictionary<string, (int Amarelos, int Vermelhos)>? Cartoes(JsonElement? lances)
+    {
+        if (lances is not { } l || !l.TryGetProperty("events", out var lista) || lista.ValueKind != JsonValueKind.Array) return null;
+        var r = new Dictionary<string, (int Amarelos, int Vermelhos)>();
+        foreach (var ev in lista.EnumerateArray())
+        {
+            if ((Texto(ev, "period") ?? "").Contains("Penalt", StringComparison.OrdinalIgnoreCase)) continue;
+            var tipo = (Texto(ev, "event_type") ?? "").ToLowerInvariant();
+            if (Texto(ev, "player", "id") is not { } pid) continue;
+            var (a, v) = r.GetValueOrDefault(pid);
+            if (tipo == "yellowcard") r[pid] = (a + 1, v);
+            else if (tipo is "redcard" or "yellowredcard" or "secondyellow") r[pid] = (a, v + 1);
+        }
+        return r;
+    }
+
+    async Task<(int Atletas, int Ligados)> Gravar(Partida partida, JsonElement basico, JsonElement avancado, Dictionary<string, int> times,
+        Dictionary<string, (int Amarelos, int Vermelhos)>? cartoes, CancellationToken ct)
     {
         var avancados = avancado.GetProperty("players").EnumerateArray()
             .Where(a => Texto(a, "player", "id") is not null)
@@ -192,7 +250,12 @@ public partial class ColetaPitch(HttpClient http, ScoutDbContext db, IConfigurat
                 Aereos = Total(s, "aerials_won"), AereosGanhos = Inteiro(s, "aerials_won"),
                 FaltasCometidas = Inteiro(s, "fouls"), FaltasSofridas = Inteiro(s, "was_fouled"), PerdasDePosse = Inteiro(s, "dispossessed"),
                 Defesas = Inteiro(s, "saves"), GolsEvitados = Numero(s, "goals_prevented"),
-                Bruto = new JsonObject { ["players"] = JsonNode.Parse(item.GetRawText()), ["advanced"] = adv.ValueKind == JsonValueKind.Object ? JsonNode.Parse(adv.GetRawText()) : null }.ToJsonString(),
+                Bruto = new JsonObject
+                {
+                    ["players"] = JsonNode.Parse(item.GetRawText()),
+                    ["advanced"] = adv.ValueKind == JsonValueKind.Object ? JsonNode.Parse(adv.GetRawText()) : null,
+                    ["cards"] = cartoes is null ? null : new JsonObject { ["yellow"] = cartoes.GetValueOrDefault(pid).Amarelos, ["red"] = cartoes.GetValueOrDefault(pid).Vermelhos },
+                }.ToJsonString(),
             };
             if (adv.ValueKind == JsonValueKind.Object)
             {

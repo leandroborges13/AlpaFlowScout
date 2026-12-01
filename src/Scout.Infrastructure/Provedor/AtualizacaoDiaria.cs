@@ -74,6 +74,12 @@ public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration conf
                     await pitch.ColetarPartidas(liga, temporada, 150, ct, config["SCOUT_SEM_PRO"] == "1"); // SCOUT_SEM_PRO=1: cria os jogos que o Pro não trouxe
                     await pitch.Coletar(liga, temporada, 150, ct);
                     await pitch.ColetarEstilos(liga, temporada, 150, ct); // métricas de time (pressão, recuperações altas...)
+                    // sem o Pro, a temporada do atleta (jogos, minutos, gols...) é a soma dos jogos coletados acima
+                    if (config["SCOUT_SEM_PRO"] == "1")
+                    {
+                        await escopo.ServiceProvider.GetRequiredService<ColetaBzzoiro>().ColetarBuracos(liga, temporada, 40, ct); // jogo que a PitchAPI não tem
+                        await escopo.ServiceProvider.GetRequiredService<TemporadaPelosJogos>().Somar(liga, temporada, true, ct);
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {

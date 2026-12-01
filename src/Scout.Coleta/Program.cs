@@ -10,6 +10,9 @@
 //   dotnet run --project src/Scout.Coleta -- nascimento <id> <aaaa-mm-dd> <fonte>   (data de fonte pública, ex.: "site do clube")
 //   dotnet run --project src/Scout.Coleta -- atleta <nome>   (o que a base tem do atleta)
 //   dotnet run --project src/Scout.Coleta -- pitch <liga> <temporada> [max]   (desempenho avançado jogo a jogo pela PitchAPI)
+//   dotnet run --project src/Scout.Coleta -- temporada-jogos <liga> <temporada> [gravar]   (temporada do atleta somada jogo a jogo; sem gravar, compara com o Pro)
+//   dotnet run --project src/Scout.Coleta -- buracos-bzzoiro <liga> <temporada> [max]   (jogos de liga que a PitchAPI não tem, pela Bzzoiro)
+//   dotnet run --project src/Scout.Coleta -- cartoes-pitch <liga> <temporada> [max]   (cartões pelos lances nos jogos já coletados da PitchAPI)
 //   dotnet run --project src/Scout.Coleta -- pitch-estilos <liga> <temporada> [max]   (métricas de time jogo a jogo: pressão, recuperações altas)
 //   dotnet run --project src/Scout.Coleta -- estilo <clube>   (estilo do time na liga: pressão, recuperações altas, com o ranking)
 //   dotnet run --project src/Scout.Coleta -- comentar <partida> [time]   (os pontos do "Comentar o jogo", com a frase pronta)
@@ -114,6 +117,44 @@ try
             foreach (var linha in await sp.GetRequiredService<ColetaPitch>().Comparar(ligaK, temporadaK, args.Length >= 4 && int.TryParse(args[3], out var nk) ? nk : 20, cts.Token))
                 Console.WriteLine(linha);
             break;
+
+        case "buracos-bzzoiro" when args.Length >= 3 && int.TryParse(args[1], out var ligaH) && int.TryParse(args[2], out var temporadaH):
+        {
+            await sp.GetRequiredService<ScoutDbContext>().Database.MigrateAsync(cts.Token);
+            var rh = await sp.GetRequiredService<ColetaBzzoiro>().ColetarBuracos(ligaH, temporadaH, args.Length >= 4 && int.TryParse(args[3], out var mh) ? mh : 200, cts.Token);
+            Console.WriteLine($"Bzzoiro: {rh.Jogos} jogos, {rh.Ligados}/{rh.Atletas} atletas ligados, {rh.SemPar} jogos sem par");
+            break;
+        }
+
+        case "cartoes-pitch" when args.Length >= 3 && int.TryParse(args[1], out var ligaC2) && int.TryParse(args[2], out var temporadaC2):
+            Console.WriteLine($"PitchAPI: cartões de {await sp.GetRequiredService<ColetaPitch>().ColetarCartoes(ligaC2, temporadaC2, args.Length >= 4 && int.TryParse(args[3], out var mc2) ? mc2 : 400, cts.Token)} jogos");
+            break;
+
+        case "temporada-jogos" when args.Length >= 3 && int.TryParse(args[1], out var ligaT) && int.TryParse(args[2], out var temporadaT):
+        {
+            // item 9, passo 3: a temporada do atleta somada pelos jogos (PitchAPI/Bzzoiro + escalações). Sem "gravar", só compara com o Pro
+            var gravarT = args.Contains("gravar");
+            var rt = await sp.GetRequiredService<TemporadaPelosJogos>().Somar(ligaT, temporadaT, gravarT, cts.Token);
+            Console.WriteLine($"{rt.Atletas} atletas somados; {rt.Novos} sem linha do Pro; {rt.Gravados} gravados; {rt.Comparados} comparados com o Pro");
+            if (!gravarT && rt.Comparados > 0)
+            {
+                Console.WriteLine("Campo: iguais | diferença de até 10% | maior | soma Pro x soma pelos jogos");
+                foreach (var campo in rt.Diferencas.GroupBy(d => d.Campo))
+                {
+                    var l = campo.ToList();
+                    int iguais = l.Count(d => d.Pro == d.Somado), perto = l.Count(d => d.Pro != d.Somado && Math.Abs(d.Pro - d.Somado) <= Math.Max(1, d.Pro / 10));
+                    Console.WriteLine($"  {campo.Key}: {iguais} | {perto} | {l.Count - iguais - perto} | {l.Sum(d => d.Pro)} x {l.Sum(d => d.Somado)}");
+                }
+                var clube = args.Length >= 4 && int.TryParse(args[3], out var c) ? c : 1062;
+                Console.WriteLine($"Clube {clube} (Pro x pelos jogos, só os diferentes):");
+                foreach (var a in rt.Diferencas.Where(d => d.ClubeId == clube).GroupBy(d => d.Nome))
+                {
+                    var dif = a.Where(d => d.Pro != d.Somado).Select(d => $"{d.Campo} {d.Pro}x{d.Somado}").ToList();
+                    Console.WriteLine($"  {a.Key}: {(dif.Count == 0 ? "tudo igual" : string.Join(", ", dif))}");
+                }
+            }
+            break;
+        }
 
         case "pitch-estilos" when args.Length >= 3 && int.TryParse(args[1], out var ligaE) && int.TryParse(args[2], out var temporadaE):
             await sp.GetRequiredService<ScoutDbContext>().Database.MigrateAsync(cts.Token);

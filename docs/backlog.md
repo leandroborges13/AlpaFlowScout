@@ -437,6 +437,21 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
           Importador falha por liga e segue). Ainda dependem do Pro: elenco e estatística da temporada do atleta (passo 3), atleta novo e
           placar ao vivo.
      3. Somar a temporada a partir dos jogos (hoje vem pronta do /players da API-Football).
+        **FEITO em 01/12/2026 (TemporadaPelosJogos; comando `temporada-jogos <liga> <temporada> [gravar]`):** soma o desempenho
+        jogo a jogo (PitchAPI nas ligas, Bzzoiro nas copas e nos jogos que a PitchAPI não tem) e as escalações (titular). Sem
+        `gravar`, compara com o Pro só nos jogos até a última leitura dele; com SCOUT_SEM_PRO=1 a AtualizacaoDiaria grava sozinha.
+        - **Cartões:** o /players da PitchAPI não tem; a coleta agora busca também /events (1 consulta a mais por jogo) e guarda
+          os cartões no Bruto. Jogos coletados antes: `cartoes-pitch <liga> <temporada>`.
+        - **Buraco da PitchAPI:** a Série A 2026 não tem 38 jogos (16/07 a 09/08). `buracos-bzzoiro <liga> <temporada>` cobre pela
+          Bzzoiro (roda sozinho sem o Pro). A Bzzoiro escreve "Atlético Mineiro", "Bragantino": quando só um time casa pelo nome,
+          o outro é o adversário (TimesDoJogo).
+        - **Ajustes para bater com o Pro:** finalização travada pelo adversário sai da conta (blocked_shots); gol sofrido só do
+          goleiro (a Bzzoiro dá a todos em campo); pênaltis perdidos, defendidos, sofridos e cometidos pelo Bruto.
+        - **Comparação (local, Série A 2026, jogos até 08/11):** Galo com jogos, titular, gols, assistências, cartões e pênaltis
+          iguais em todos os atletas; minutos de 1 a 3% abaixo (acréscimos) e passes/duelos com diferença de 1 a 5. Na liga
+          inteira: gols 827 x 862, assistências 571 x 592, finalizações 6.837 x 6.899, cartões 1.428 x 1.494, pênaltis iguais;
+          jogos 9.904 x 10.429 (5% abaixo: atleta de outros clubes sem ligação de nome; goleiros puxam defesas e gols sofridos
+          ~13% abaixo). Falta: conferir os goleiros sem ligação e o pênalti convertido (a fonte não separa do gol).
      4. O que a PitchAPI não tem (conferido em 08/11): copas (Copa do Brasil, Libertadores, Sul-Americana; no Brasil só tem
         Série A, Série B e Paulistão), data de nascimento (regra dos 18) e elenco do time (/teams/{id}/squad dá 404).
         Testar a Bzzoiro (item 11) e o ESPN para isso.
