@@ -140,7 +140,9 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         var chave = config["BZZOIRO_KEY"];
         if (string.IsNullOrWhiteSpace(chave) || !LigasDaAgenda.TryGetValue(competicaoId, out var ligasBz)) return new(0, 0, 0, 0);
         var faltam = await db.Partidas.Where(p => p.CompeticaoId == competicaoId && p.Temporada == temporada
-            && (p.Status == "FT" || p.Status == "AET" || p.Status == "PEN") && !p.PitchImportada && !p.BzzoiroImportada).ToListAsync(ct);
+            && (p.Status == "FT" || p.Status == "AET" || p.Status == "PEN") && !p.BzzoiroImportada
+            // a PitchAPI às vezes devolve o jogo sem nenhum atleta: conta como buraco também
+            && (!p.PitchImportada || !db.DesempenhosAvancados.Any(d => d.PartidaId == p.Id))).ToListAsync(ct);
         if (faltam.Count == 0) return new(0, 0, 0, 0);
         var clubes = await db.Clubes.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
 
