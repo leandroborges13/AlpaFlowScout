@@ -444,7 +444,7 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
             com `criar` enquanto o Pro está ativo (ele traz os mesmos atletas com o id dele). Se o Pro voltar, atleta de id negativo
             não é juntado ao do Pro (diferente dos jogos): ficaria duplicado.
         - **Para desligar o Pro:** SCOUT_SEM_PRO=1 no .env e no compose do alpaflow-casa e tirar o APIFOOTBALL_KEY (ou deixar: o
-          Importador falha por liga e segue). Ainda dependem do Pro: elenco e estatística da temporada do atleta (passo 3), atleta novo e
+          Importador falha por liga e segue). Ainda depende do Pro só o
           placar ao vivo.
      3. Somar a temporada a partir dos jogos (hoje vem pronta do /players da API-Football).
         **FEITO em 01/12/2026 (TemporadaPelosJogos; comando `temporada-jogos <liga> <temporada> [gravar]`):** soma o desempenho
