@@ -11,6 +11,8 @@
 //   dotnet run --project src/Scout.Coleta -- atleta <nome>   (o que a base tem do atleta)
 //   dotnet run --project src/Scout.Coleta -- pitch <liga> <temporada> [max]   (desempenho avançado jogo a jogo pela PitchAPI)
 //   dotnet run --project src/Scout.Coleta -- temporada-jogos <liga> <temporada> [gravar]   (temporada do atleta somada jogo a jogo; sem gravar, compara com o Pro)
+//   dotnet run --project src/Scout.Coleta -- atletas-novos <temporada> [criar]   (sem o Pro: liga por transferência ou cria o atleta)
+//   dotnet run --project src/Scout.Coleta -- religar   (desempenho por jogo sem atleta: pelo id da fonte e o goleiro pela escalação)
 //   dotnet run --project src/Scout.Coleta -- buracos-bzzoiro <liga> <temporada> [max]   (jogos de liga que a PitchAPI não tem, pela Bzzoiro)
 //   dotnet run --project src/Scout.Coleta -- cartoes-pitch <liga> <temporada> [max]   (cartões pelos lances nos jogos já coletados da PitchAPI)
 //   dotnet run --project src/Scout.Coleta -- pitch-estilos <liga> <temporada> [max]   (métricas de time jogo a jogo: pressão, recuperações altas)
@@ -152,6 +154,27 @@ try
                     var dif = a.Where(d => d.Pro != d.Somado).Select(d => $"{d.Campo} {d.Pro}x{d.Somado}").ToList();
                     Console.WriteLine($"  {a.Key}: {(dif.Count == 0 ? "tudo igual" : string.Join(", ", dif))}");
                 }
+            }
+            break;
+        }
+
+        case "religar":
+        {
+            // item 9: liga o desempenho por jogo que ficou sem atleta (id da fonte em outro jogo; goleiro pela escalação)
+            var rr = await sp.GetRequiredService<ReligarDesempenhos>().Religar(cts.Token);
+            Console.WriteLine($"Religar: {rr.SemLigacao} sem atleta; {rr.PeloId} pelo id da fonte; {rr.PelaEscalacao} goleiros pela escalação");
+            break;
+        }
+
+        case "atletas-novos" when args.Length >= 2 && int.TryParse(args[1], out var temporadaN):
+        {
+            // item 9: jogador da fonte sem atleta no cadastro (sem o Pro). Sem "criar", só mostra o que faria
+            var novos = await sp.GetRequiredService<ReligarDesempenhos>().AtletasNovos(temporadaN, args.Contains("criar"), cts.Token);
+            foreach (var g in novos.GroupBy(n => n.Decisao))
+            {
+                Console.WriteLine($"{g.Key}: {g.Count()}");
+                foreach (var n in g.OrderByDescending(n => n.Jogos).Take(25))
+                    Console.WriteLine($"  {n.Nome} ({n.Fonte}, clube {n.ClubeId}, {n.Jogos} jogos){(n.AtletaId is { } id ? $" → {id}" : "")}");
             }
             break;
         }

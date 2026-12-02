@@ -97,3 +97,75 @@ public class TimesDoJogoBzzoiroTests
         Assert.Single(t);
     }
 }
+
+/// <summary>Desempenho sem atleta ligado depois da coleta: pelo id da fonte e o goleiro pela escalação.</summary>
+public class ReligarDesempenhosTests
+{
+    [Fact]
+    public void Goleiro_so_com_um_nome_liga_pela_escalacao_e_leva_os_outros_jogos_dele()
+    {
+        var sem = new List<SemLigacao>
+        {
+            new(1, 100, 133, "PitchAPI", "g1", true),  // "Léo" no jogo 100
+            new(2, 101, 133, "PitchAPI", "g1", true),  // "Léo" no jogo 101, sem escalação
+            new(3, 100, 133, "PitchAPI", "x9", false), // jogador de linha que ninguém conhece
+        };
+        var (d, peloId, pelaEscalacao) = ReligarDesempenhos.Decidir(sem, [], [(100, 133, 41169), (100, 1062, 7)], []);
+        Assert.Equal(41169, d[1]);
+        Assert.Equal(41169, d[2]);
+        Assert.False(d.ContainsKey(3));
+        Assert.Equal((1, 1), (pelaEscalacao, peloId));
+    }
+
+    [Fact]
+    public void Pelo_id_so_quando_aponta_para_um_atleta_e_ele_nao_tem_outra_linha_no_jogo()
+    {
+        var sem = new List<SemLigacao> { new(1, 100, 1, "PitchAPI", "a", false), new(2, 100, 1, "PitchAPI", "b", false), new(3, 100, 1, "Bzzoiro", "a", false) };
+        var ligados = new List<(string, string, int)> { ("PitchAPI", "a", 5), ("PitchAPI", "b", 6), ("PitchAPI", "b", 7) };
+        var (d, _, _) = ReligarDesempenhos.Decidir(sem, ligados, [], [(100, "PitchAPI", 9)]);
+        Assert.Equal(5, d[1]);
+        Assert.False(d.ContainsKey(2)); // b aponta para dois atletas
+        Assert.False(d.ContainsKey(3)); // o id "a" da Bzzoiro é outro jogador
+    }
+
+    [Fact]
+    public void Goleiro_ja_ligado_no_jogo_nao_e_repetido()
+    {
+        var sem = new List<SemLigacao> { new(1, 100, 133, "PitchAPI", "g2", true) };
+        var (d, _, _) = ReligarDesempenhos.Decidir(sem, [], [(100, 133, 41169)], [(100, "PitchAPI", 41169)]);
+        Assert.Empty(d);
+    }
+
+    [Fact]
+    public void Reconhece_goleiro_pela_resposta_guardada()
+    {
+        Assert.True(ReligarDesempenhos.EhGoleiro("PitchAPI", 2, "{}"));
+        Assert.True(ReligarDesempenhos.EhGoleiro("Bzzoiro", 0, "{\"player\":{\"position\":\"G\"}}"));
+        Assert.False(ReligarDesempenhos.EhGoleiro("Bzzoiro", 0, "{\"player\":{\"position\":\"F\"}}"));
+        Assert.False(ReligarDesempenhos.EhGoleiro("PitchAPI", 0, "não é json"));
+    }
+}
+
+public class AtletasNovosTests
+{
+    static readonly Dictionary<string, List<(int Id, string Nome, string? Completo)>> Cadastro = ReligarDesempenhos.Indice(
+    [
+        (1, "T. Cuello", "Tomás Cuello"), (2, "Gabriel Pereira", null), (3, "Gabriel Menino", null), (4, "Léo Jardim", null),
+    ]);
+
+    [Fact]
+    public void Transferencia_liga_no_unico_atleta_com_ligacao_forte()
+        => Assert.Equal(("ligar", (int?)1), ReligarDesempenhos.DecidirNovo("Tomás Cuello", Cadastro));
+
+    [Fact]
+    public void Ninguem_parecido_cria()
+        => Assert.Equal(("criar", (int?)null), ReligarDesempenhos.DecidirNovo("Kauã Pascini", Cadastro));
+
+    [Fact]
+    public void Nome_que_bate_em_varios_ou_curto_demais_fica_na_duvida()
+    {
+        Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Gabriel", Cadastro).Decisao);
+        Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Neto", Cadastro).Decisao);
+        Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Léo", Cadastro).Decisao);
+    }
+}
