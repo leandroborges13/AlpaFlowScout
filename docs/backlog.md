@@ -450,6 +450,24 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
             Simulação 2026: 96 criados (MLS, Turquia, base: Gui Lobo, Gui Negão, Vinicinho), 9 ligados, 389 na dúvida. Não rodado
             com `criar` enquanto o Pro está ativo (ele traz os mesmos atletas com o id dele). Se o Pro voltar, atleta de id negativo
             não é juntado ao do Pro (diferente dos jogos): ficaria duplicado.
+        - **Teste sem o Pro FEITO em 02/12/2026 (banco local com a produção do dia):** apagados os 30 jogos da Série A desde 20/11
+          (rodadas 36 e 37 encerradas e a 38 marcada para 02/12) e refeitos só com Bzzoiro e PitchAPI, na ordem da atualização
+          diária com SCOUT_SEM_PRO=1 e sem a chave do Pro. Contra o que o Pro tinha trazido:
+          - jogos: os 30 recriados (id negativo; a agenda da Bzzoiro criou 20, a PitchAPI os 10 mais antigos), com data, hora,
+            status e placar iguais em 30 de 30; rodada vazia nos 10 que a PitchAPI criou (ela não informa; no dia a dia a agenda
+            da Bzzoiro, que tem a rodada, cria o jogo antes);
+          - estatística do time: amarelos 94 x 94, finalizações 566 x 566, escanteios 218 x 217, faltas 565 x 566, defesas
+            150 x 149, impedimentos e vermelhos iguais; posse igual em 22 de 40 lados (diferença de 1 ponto) e passes ~0,3% abaixo;
+          - escalação: 419 de 436 titulares iguais (96%), mesma função em 392, esquema igual em 35 de 40 lados (o resto é leitura
+            diferente: 3-4-1-2 x 3-5-2);
+          - desempenho dos atletas: 627 x 627 linhas; temporada somada igual à de antes do teste (gols 939 x 930, jogos 11.437 x
+            11.355, defesas 2.421 x 2.374);
+          - **técnico: faltava** (o jogo criado sem o Pro ficava sem técnico, e o painel do treinador parava no 20/11). **Corrigido**
+            (ColetaPitch.GravarTecnicos/EscolherTreinador): o nome do técnico vem na escalação da PitchAPI; liga entre os técnicos
+            do clube (mesmas palavras em qualquer ordem: "Ceni Rogerio" = "Rogério Ceni"; empate fica com o mais recente, porque
+            o Pro tem o mesmo técnico com dois ids: Cuca 2417 e 28282), senão no cadastro inteiro com as mesmas palavras e um
+            só dono, senão cria com id negativo. No teste: 36 de 38 lados com a pessoa certa (21 com o mesmo id do Pro, 15 no
+            id duplicado); os 2 do Vitória viraram técnico novo ("Lacerda" e "João António", o Pro diz Rafael Lacerda).
         - **Para desligar o Pro:** SCOUT_SEM_PRO=1 no .env e no compose do alpaflow-casa e tirar o APIFOOTBALL_KEY (ou deixar: o
           Importador falha por liga e segue). Ainda depende do Pro só o
           placar ao vivo.
@@ -526,7 +544,7 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
     - **Argentina (conferido em 17/11/2026):** a PitchAPI tem a Liga Profesional 2024-2026 (l_45VZuL, grátis: 497 jogos em 2026,
       33 do Boca, com /advanced/players: xT, VAEP, passe progressivo, SCA) e a Bzzoiro também (liga 85). Serve para analisar o
       adversário argentino (Boca na final) e, se quiser, cadastrar a liga no Scout.
-    - Falta para 2027 sem o Pro: criar a partida a partir da Bzzoiro/PitchAPI quando a API-Football não tiver o jogo (hoje a
+    - (FEITO em 29-30/11, ver item 9) Falta para 2027 sem o Pro: criar a partida a partir da Bzzoiro/PitchAPI quando a API-Football não tiver o jogo (hoje a
       coleta só complementa jogos que já estão na base) e montar escalação, placar e estatística do time a partir delas.
     - **Cobertura da PitchAPI conferida em 23/11/2026 (grátis, 2026/27):**
       - América do Sul: Brasil A/B, Argentina, Colômbia, Equador, Chile, Paraguai;
@@ -540,7 +558,7 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
       2. Em dezembro (entressafra), montar a estatística da temporada do atleta somando os jogos da PitchAPI
          (desempenhos_avancados, com xG, xA e xT a mais), criar jogo e atleta quando a API-Football não tiver, e ligar
          pelo nome (92% hoje).
-      3. Testar uma semana só com PitchAPI e Bzzoiro.
+      3. Testar uma semana só com PitchAPI e Bzzoiro. **Feito em 02/12/2026** com as rodadas 36 a 38 no banco local (ver item 9).
       4. Se faltar, assinar o Pro só nos meses de janela (dez e jun, US$ 19).
 
 ## Imagem e direitos (escudos, fotos, cores)

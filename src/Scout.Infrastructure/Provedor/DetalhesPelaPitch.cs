@@ -15,6 +15,9 @@ namespace Scout.Infrastructure.Provedor;
 /// da API-Football (item 9: sair do Pro). Usada quando o Pro não tem o jogo (vencido, jogo criado sem ele) e pela coleta, para
 /// gravar a escalação. O atleta é ligado ao nosso pelo desempenho já coletado do jogo e, se não houver, pelo nome entre os do clube.
 /// </summary>
+/// <summary>Titulares do jogo e o nome do técnico de cada lado (clube → nome), como a PitchAPI informa.</summary>
+public record EscalacaoPelaPitch(List<Escalacao> Linhas, IReadOnlyDictionary<int, string> Tecnicos);
+
 public class DetalhesPelaPitch(HttpClient http, IConfiguration config, ScoutDbContext db, ILogger<DetalhesPelaPitch> log)
 {
     public async Task<DetalhesDoProvedor?> Obter(int partidaId, CancellationToken ct)
@@ -50,7 +53,7 @@ public class DetalhesPelaPitch(HttpClient http, IConfiguration config, ScoutDbCo
     /// Escalação (titulares, com a função tática) de um jogo encerrado, para a tabela de escalações. Só quem foi ligado ao nosso
     /// cadastro entra (sem id não há onde gravar). Nulo se a PitchAPI não tem.
     /// </summary>
-    public async Task<List<Escalacao>?> Escalacoes(Partida partida, string pitchId, CancellationToken ct)
+    public async Task<EscalacaoPelaPitch?> Escalacoes(Partida partida, string pitchId, CancellationToken ct)
     {
         var chave = config["PITCHAPI_KEY"];
         if (string.IsNullOrWhiteSpace(chave)) return null;
@@ -58,9 +61,12 @@ public class DetalhesPelaPitch(HttpClient http, IConfiguration config, ScoutDbCo
         if (escalacao is null) return null;
         var ids = await IdsDosAtletas(partida, ct);
         var r = new List<Escalacao>();
+        var tecnicos = new Dictionary<int, string>();
         foreach (var (lado, clubeId) in new[] { ("home", partida.MandanteId), ("away", partida.VisitanteId) })
         {
             if (!escalacao.Value.TryGetProperty(lado, out var t) || t.ValueKind != JsonValueKind.Object) continue;
+            // o técnico vem só com o nome ("coach": {"name": ...}); a coleta liga ao nosso cadastro (ColetaPitch.GravarTecnicos)
+            if (Texto(t, "coach", "name") is { Length: > 0 } tecnico) tecnicos[clubeId] = tecnico;
             var esquema = Texto(t, "formation") ?? "";
             foreach (var (j, grade) in Grade(t, esquema))
             {
@@ -69,7 +75,7 @@ public class DetalhesPelaPitch(HttpClient http, IConfiguration config, ScoutDbCo
                 r.Add(new Escalacao { PartidaId = partida.Id, ClubeId = clubeId, AtletaId = atletaId, Esquema = esquema, Grade = grade, Setor = pos.Setor, Lado = pos.Lado, Funcao = pos.Funcao });
             }
         }
-        return r;
+        return new EscalacaoPelaPitch(r, tecnicos);
     }
 
     /// <summary>(clube, id do atleta na PitchAPI, nome) → o nosso atleta: pelo desempenho já ligado do jogo, senão pelo nome.</summary>

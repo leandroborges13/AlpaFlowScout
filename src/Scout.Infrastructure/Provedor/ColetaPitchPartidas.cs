@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Scout.Application.Consultas;
 using Scout.Domain;
 
 namespace Scout.Infrastructure.Provedor;
@@ -51,7 +52,7 @@ public partial class ColetaPitch
             return ligacao[id] = exato.Count == 1 ? exato[0] : ColetaBzzoiro.MelhorPar(nome, daLiga);
         }
 
-        int criadas = 0, atualizadas = 0, comEstatistica = 0, semClube = 0, faltando = 0, escalacoes = 0;
+        int criadas = 0, atualizadas = 0, comEstatistica = 0, semClube = 0, faltando = 0, escalacoes = 0, tecnicos = 0;
         foreach (var m in lista.Value.GetProperty("matches").EnumerateArray()
                      .Where(m => Texto(m, "status") == "finished").OrderByDescending(m => Texto(m, "time_utc")))
         {
@@ -115,19 +116,79 @@ public partial class ColetaPitch
                 && !await db.Escalacoes.AnyAsync(e => e.PartidaId == partida.Id, ct))
             {
                 await db.SaveChangesAsync(ct); // o jogo criado precisa existir antes
-                if (await detalhes.Escalacoes(partida, Texto(m, "id")!, ct) is { Count: > 0 } doJogo)
+                if (await detalhes.Escalacoes(partida, Texto(m, "id")!, ct) is { Linhas.Count: > 0 } doJogo)
                 {
-                    db.Escalacoes.AddRange(doJogo);
+                    db.Escalacoes.AddRange(doJogo.Linhas);
                     partida.EscalacoesImportadas = true;
                     escalacoes++;
+                    tecnicos += await GravarTecnicos(partida, doJogo.Tecnicos, ct);
                 }
             }
             await db.SaveChangesAsync(ct);
         }
-        log.LogInformation("PitchAPI escalações {Competicao}/{Temporada}: {Escalacoes} jogos", competicaoId, temporada, escalacoes);
+        log.LogInformation("PitchAPI escalações {Competicao}/{Temporada}: {Escalacoes} jogos, {Tecnicos} técnicos gravados", competicaoId, temporada, escalacoes, tecnicos);
         log.LogInformation("PitchAPI jogos {Competicao}/{Temporada}: {Criadas} criados, {Atualizadas} com placar novo, {Estatistica} com estatística, {SemClube} sem clube ligado, {Faltando} que faltam na base (sem criar)",
             competicaoId, temporada, criadas, atualizadas, comEstatistica, semClube, faltando);
         return new(criadas, atualizadas, comEstatistica, semClube, faltando);
+    }
+
+    /// <summary>
+    /// Sem o Pro, o técnico de cada lado vem da escalação da PitchAPI, só com o nome. Liga ao nosso cadastro (ids do Pro) e grava
+    /// quem comandou o time no jogo; quem não existe (técnico novo) é criado com id negativo, como o jogo e o atleta.
+    /// Devolve quantos lados foram gravados.
+    /// </summary>
+    async Task<int> GravarTecnicos(Partida partida, IReadOnlyDictionary<int, string> tecnicos, CancellationToken ct)
+    {
+        if (tecnicos.Count == 0) return 0;
+        var jaTem = await db.TreinadoresNaPartida.Where(t => t.PartidaId == partida.Id).Select(t => t.ClubeId).ToListAsync(ct);
+        var desde = partida.Temporada - 1;
+        int gravados = 0;
+        foreach (var (clubeId, nome) in tecnicos.Where(t => !jaTem.Contains(t.Key)))
+        {
+            // os técnicos do clube nesta temporada e na anterior, o que dirigiu o time por último primeiro
+            var doClube = (await (from tp in db.TreinadoresNaPartida
+                                  join p in db.Partidas on tp.PartidaId equals p.Id
+                                  join t in db.Treinadores on tp.TreinadorId equals t.Id
+                                  where tp.ClubeId == clubeId && p.Temporada >= desde
+                                  group p.Data by new { t.Id, t.Nome } into g
+                                  select new { g.Key.Id, g.Key.Nome, Ultimo = g.Max() }).ToListAsync(ct))
+                .OrderByDescending(t => t.Ultimo).ToList();
+            var id = EscolherTreinador(nome, doClube.Select(t => (t.Id, t.Nome)).ToList(),
+                () => db.Treinadores.Select(t => new { t.Id, t.Nome }).AsEnumerable().Select(t => (t.Id, t.Nome)).ToList());
+            if (id is null)
+            {
+                var novo = Math.Min(0, await db.Treinadores.MinAsync(t => (int?)t.Id, ct) ?? 0) - 1;
+                db.Treinadores.Add(new Treinador { Id = novo, Nome = nome });
+                await db.SaveChangesAsync(ct);
+                id = novo;
+                log.LogInformation("  técnico novo: {Nome} (clube {Clube}, id {Id})", nome, clubeId, novo);
+            }
+            db.TreinadoresNaPartida.Add(new TreinadorNaPartida { PartidaId = partida.Id, ClubeId = clubeId, TreinadorId = id.Value });
+            gravados++;
+        }
+        return gravados;
+    }
+
+    /// <summary>
+    /// O nosso técnico para o nome da PitchAPI. Primeiro entre os do clube (<paramref name="doClube"/>, o mais recente primeiro;
+    /// poucos: aceita a ligação mais fraca). Empate fica com o mais recente: o Pro tem o mesmo técnico com dois ids ("Cuca" 2417 e
+    /// 28282). Depois, no cadastro inteiro, só com as mesmas palavras e um único dono. As mesmas palavras em outra ordem contam como nome igual: o Pro guarda
+    /// "Ceni Rogerio" e a PitchAPI manda "Rogério Ceni". Nulo = ninguém serve (técnico novo). Público para os testes.
+    /// </summary>
+    public static int? EscolherTreinador(string nome, IReadOnlyList<(int Id, string Nome)> doClube, Func<IReadOnlyList<(int Id, string Nome)>> todos)
+    {
+        var tokens = LigarNomes.Tokens(nome).Order().ToArray();
+        bool MesmasPalavras(string outro) => tokens.Length > 0 && LigarNomes.Tokens(outro).Order().SequenceEqual(tokens);
+        int Forca(string outro) => MesmasPalavras(outro) ? 3 : LigarNomes.Forca(nome, outro, null);
+        var pontos = doClube.Select(t => (t.Id, F: Forca(t.Nome))).Where(x => x.F > 0).ToList();
+        if (pontos.Count > 0)
+        {
+            var melhor = pontos.Max(x => x.F);
+            return pontos.First(x => x.F == melhor).Id;
+        }
+        if (tokens.Length < 2) return null;
+        var iguais = todos().Where(t => MesmasPalavras(t.Nome)).Select(t => t.Id).Distinct().ToList();
+        return iguais.Count == 1 ? iguais[0] : null;
     }
 
     /// <summary>

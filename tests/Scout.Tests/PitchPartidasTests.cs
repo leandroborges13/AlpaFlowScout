@@ -41,3 +41,28 @@ public class PitchPartidasTests
         Assert.Null(casa); Assert.Null(fora);
     }
 }
+
+/// <summary>Sem o Pro, o técnico do jogo vem da escalação da PitchAPI só com o nome (backlog item 9).</summary>
+public class TecnicoPelaPitchTests
+{
+    static readonly (int Id, string Nome)[] Todos = [(1, "Rafael Lacerda"), (2, "Lacerda Rafael"), (3, "Abel Ferreira"), (4, "Cuca")];
+
+    [Fact]
+    public void Liga_entre_os_do_clube_com_nome_invertido_e_no_empate_fica_o_mais_recente()
+    {
+        // o Pro tem o mesmo técnico com dois ids; o mais recente vem primeiro
+        Assert.Equal(129, Scout.Infrastructure.Provedor.ColetaPitch.EscolherTreinador("Rogério Ceni", [(129, "Rogério Ceni"), (25694, "Ceni Rogerio")], () => Todos));
+        Assert.Equal(25694, Scout.Infrastructure.Provedor.ColetaPitch.EscolherTreinador("Rogério Ceni", [(25694, "Ceni Rogerio"), (129, "Rogério Ceni")], () => Todos));
+        Assert.Equal(2250, Scout.Infrastructure.Provedor.ColetaPitch.EscolherTreinador("Eduardo Domínguez", [(127, "Jorge Sampaoli"), (2250, "E. Domínguez")], () => Todos));
+    }
+
+    [Fact]
+    public void Fora_do_clube_so_com_as_mesmas_palavras_e_um_dono()
+    {
+        Assert.Equal(3, Scout.Infrastructure.Provedor.ColetaPitch.EscolherTreinador("Abel Ferreira", [(10, "Outro Técnico")], () => Todos));
+        // dois donos ("Rafael Lacerda" e "Lacerda Rafael"): técnico novo
+        Assert.Null(Scout.Infrastructure.Provedor.ColetaPitch.EscolherTreinador("Rafael Lacerda", [], () => Todos));
+        // uma palavra só ("Cuca") fora do clube: não arrisca
+        Assert.Null(Scout.Infrastructure.Provedor.ColetaPitch.EscolherTreinador("Cuca", [], () => Todos));
+    }
+}
