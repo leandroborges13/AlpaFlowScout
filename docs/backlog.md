@@ -434,6 +434,15 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
           Limites: a PitchAPI não diz quem deu a assistência (só deduzida quando o time fez 1 gol e 1 atleta tem assistência);
           técnico só com o nome (sem id, não entra na carreira do treinador).
         - **Publicado no alpaflow-casa em 01/12/2026:** cartoes-pitch (311 jogos) e buracos-bzzoiro rodados. Achado: 21 jogos vinham marcados como importados da PitchAPI sem nenhum atleta (o do Galo em 14/11 entre eles); agora os buracos pegam esses também (+18 jogos). Produção x Pro (Série A 2026, 734 atletas): jogos 11.250 x 11.403, gols 927 x 939, assist. 637 x 643, amarelos 1.636 x 1.665, pênaltis iguais; defesas 2.139 x 2.366 e gols sofridos 843 x 897 (goleiros sem ligação). Faltam 3 jogos sem par na Bzzoiro (dois são 132 x 134).
+        - **Religar e atleta novo FEITOS em 02/12/2026 (ReligarDesempenhos; comandos `religar` e `atletas-novos <temporada> [criar]`):**
+          - **Religar** (roda todo dia, com ou sem o Pro): linha sem atleta ganha o atleta do mesmo jogador da fonte em outro jogo e o
+            goleiro ganha o da escalação do jogo (a PitchAPI manda "Léo", "Marcelo", "Neto"). Produção: 347 pelo id e 331 goleiros.
+            Série A x Pro: defesas 2.379 x 2.421 (antes 2.139), jogos 11.356 x 11.437, gols 930 x 939; gols sofridos 965 x 929 (4% acima).
+          - **Atleta novo** (só com SCOUT_SEM_PRO=1 ou `criar`): no cadastro inteiro só liga com o nome igual (nome e sobrenome);
+            sem ninguém parecido, cria com id negativo; nome de uma palavra que aparece no cadastro ("Léo") fica na dúvida.
+            Simulação 2026: 96 criados (MLS, Turquia, base: Gui Lobo, Gui Negão, Vinicinho), 9 ligados, 389 na dúvida. Não rodado
+            com `criar` enquanto o Pro está ativo (ele traz os mesmos atletas com o id dele). Se o Pro voltar, atleta de id negativo
+            não é juntado ao do Pro (diferente dos jogos): ficaria duplicado.
         - **Para desligar o Pro:** SCOUT_SEM_PRO=1 no .env e no compose do alpaflow-casa e tirar o APIFOOTBALL_KEY (ou deixar: o
           Importador falha por liga e segue). Ainda dependem do Pro: elenco e estatística da temporada do atleta (passo 3), atleta novo e
           placar ao vivo.
