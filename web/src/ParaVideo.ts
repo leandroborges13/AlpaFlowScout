@@ -1,4 +1,4 @@
-import type { AnalisePartida, CartaoDoAtleta, LadoALado, HistoricoDePalpites, Palpite, PlacarAoVivo, CalorDoJogador, DesempenhoNoJogo, FinalizacaoNoMapa, MapaDaPartida, EstiloNaLiga, DetalheAtleta, TimeXTime } from './api'
+import type { AnalisePartida, CartaoDoAtleta, ItemDoCartao, Parecidos, LadoALado, HistoricoDePalpites, Palpite, PlacarAoVivo, CalorDoJogador, DesempenhoNoJogo, FinalizacaoNoMapa, MapaDaPartida, EstiloNaLiga, DetalheAtleta, TimeXTime } from './api'
 import { comAlfa, coresDoClube, coresDoJogo } from './Cores'
 
 // "Para vídeo": cartões 1080x1920 (9:16) para os Shorts do canal Galo na Lupa (@galonalupa), desenhados em canvas e baixados como PNG.
@@ -676,6 +676,190 @@ export async function cartaoDoAtleta(c: CartaoDoAtleta) {
   fonte(ctx, 20, 600); ctx.fillStyle = COR.suave; ctx.textBaseline = 'top'
   ctx.fillText(`Barra = percentil ${c.comparacao === 'jogadores de linha' ? 'entre os jogadores de linha' : 'no setor'}: azul elite · verde bom · amarelo regular · laranja abaixo`, x0 + 50, y0 + h - 44)
   await baixar(tela, `cartao-${nomeDeArquivo(a.nome)}`)
+}
+
+/**
+ * Os atributos do raio-x: cada um junta números do cartão (percentil no setor) numa barra só, como "PAS 84". Só entra o atributo
+ * que tem algum número com percentil; o goleiro fica com DEF (defesas) e PAS. Ordem fixa: do ataque para a defesa.
+ */
+const ATRIBUTOS: { sigla: string; nome: string; chaves: string[] }[] = [
+  { sigla: 'FIN', nome: 'Finalização', chaves: ['gols90', 'finalizacoesNoAlvo90', 'aproveitamentoFinalizacoes', 'xg90', 'toquesNaArea90'] },
+  { sigla: 'DRI', nome: 'Drible', chaves: ['dribles90', 'aproveitamentoDribles', 'conducoesProgressivas90'] },
+  { sigla: 'CRI', nome: 'Criação', chaves: ['passesDecisivos90', 'assistencias90', 'xa90', 'chancesCriadas90'] },
+  { sigla: 'PAS', nome: 'Passe', chaves: ['passes90', 'precisaoPasses', 'passesProgressivos90', 'passesTercoFinal90'] },
+  { sigla: 'DEF', nome: 'Defesa', chaves: ['desarmes90', 'interceptacoes90', 'bloqueios90', 'recuperacoes90', 'cortes90', 'defesas90', 'golsSofridos90'] },
+  { sigla: 'DUE', nome: 'Duelos', chaves: ['duelosGanhos90', 'aproveitamentoDuelos', 'aereosGanhos90', 'faltasSofridas90'] },
+]
+/** Goleiro: só o que mede goleiro (o passe decisivo e a assistência dele são raros e inflariam uma "criação"). */
+const ATRIBUTOS_GOLEIRO: typeof ATRIBUTOS = [
+  { sigla: 'DEF', nome: 'Defesas', chaves: ['defesas90', 'golsSofridos90'] },
+  { sigla: 'PAS', nome: 'Passe', chaves: ['passes90', 'precisaoPasses'] },
+]
+/** Os números que entram nos pontos fortes e no ponto de atenção (disciplina fica de fora: falta e cartão não são "ponto forte"). */
+function itensDoRaioX(c: CartaoDoAtleta) {
+  const itens = c.blocos.flatMap((b) => b.itens)
+  return c.resumo.setor === 'Goleiro'
+    ? itens.filter((i) => ATRIBUTOS_GOLEIRO.some((a) => a.chaves.includes(i.chave)))
+    : itens.filter((i) => i.chave !== 'faltasCometidas90' && i.chave !== 'cartoes90')
+}
+
+/** Média dos percentis de cada atributo (0 a 100). Público para a página de teste. */
+export function atributosDoRaioX(c: CartaoDoAtleta) {
+  const itens = itensDoRaioX(c)
+  return (c.resumo.setor === 'Goleiro' ? ATRIBUTOS_GOLEIRO : ATRIBUTOS).map((a) => {
+    const ps = itens.filter((i) => a.chaves.includes(i.chave) && i.percentil != null).map((i) => i.percentil!)
+    return { ...a, valor: ps.length ? Math.round(ps.reduce((s, p) => s + p, 0) / ps.length) : null }
+  }).filter((a): a is typeof a & { valor: number } => a.valor != null)
+}
+
+const iniciais = (nome: string) => nome.split(/\s+/).filter((p) => p.length > 2 || /^[A-ZÀ-Ú]/.test(p)).slice(0, 2).map((p) => p[0].toUpperCase()).join('')
+
+/**
+ * Raio-x do atleta (estilo de "card de jogador", referência do item 26): o cabeçalho com as iniciais nas cores do clube e a nota,
+ * as barras de atributo (dourado = o ponto mais forte), onde ele joga (posição na escalação, jogo a jogo), quem joga parecido
+ * (% de semelhança) e os pontos fortes com o ranking no setor. Sem foto: o canal grava com escudos e cores (item 12).
+ */
+export async function cartaoRaioX(c: CartaoDoAtleta, posicoes: DetalheAtleta['posicoes'], parecidos: Parecidos | null) {
+  await prontoParaDesenhar()
+  const a = c.resumo
+  const cor = coresDoClube(a.clube).destaque
+  const [tela, ctx] = novaTela()
+  moldura(ctx, `Raio-X · ${c.competicao} ${a.temporada}`, a.nome, 64)
+  const x0 = JANELA.x, y0 = JANELA.y, w = JANELA.w, h = A - 200 - JANELA.y
+  caixa(ctx, x0, y0, w, h, 32, COR.painel)
+
+  // cabeçalho: iniciais no círculo do clube, função e clube, os números da temporada e a nota com a posição no setor
+  ctx.beginPath(); ctx.arc(x0 + 110, y0 + 110, 70, 0, Math.PI * 2); ctx.fillStyle = comAlfa(cor, 0.25); ctx.fill()
+  ctx.lineWidth = 6; ctx.strokeStyle = cor; ctx.stroke()
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+  fonte(ctx, 52, 900); ctx.fillStyle = COR.texto; ctx.fillText(iniciais(a.nome), x0 + 110, y0 + 112)
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+  const xt = x0 + 210, wt = w - 210 - 200
+  fonte(ctx, 32, 800); ctx.fillStyle = COR.texto
+  ctx.fillText([a.funcao ?? a.setor, `${a.idade} anos`].filter(Boolean).join(' · '), xt, y0 + 44, wt)
+  fonte(ctx, 26, 800); ctx.fillStyle = cor
+  ctx.fillText(a.clube, xt, y0 + 92, wt)
+  fonte(ctx, 23, 600); ctx.fillStyle = COR.suave
+  const n = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`
+  ctx.fillText(`${n(a.jogos, 'jogo', 'jogos')} · ${a.minutos} min · ${n(a.gols, 'gol', 'gols')} · ${a.assistencias} assist.`, xt, y0 + 136, wt)
+  if (c.nota != null) {
+    const bx = x0 + w - 105, by = y0 + 100
+    caixa(ctx, bx - 78, by - 78, 156, 156, 28, COR.destaque)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    fonte(ctx, 76, 900); ctx.fillStyle = COR.fundo; ctx.fillText(`${Math.round(c.nota)}`, bx, by - 10)
+    fonte(ctx, 20, 900); ctx.fillText('NOTA', bx, by + 48)
+    if (c.posicaoNaNota) { fonte(ctx, 21, 800); ctx.fillStyle = COR.suave; ctx.fillText(`${c.posicaoNaNota}º de ${c.comparados} ${c.comparacao}`, bx - 20, by + 104) }
+    ctx.textAlign = 'left'
+  }
+
+  const titulo = (texto: string, x: number, y: number, largura: number, extra?: string) => {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
+    fonte(ctx, 26, 900); ctx.fillStyle = COR.destaque
+    ctx.fillText(texto, x, y)
+    let fim = x + ctx.measureText(texto).width + 16
+    if (extra) { fonte(ctx, 19, 600); ctx.fillStyle = COR.suave; ctx.fillText(extra, fim, y + 1); fim += ctx.measureText(extra).width + 16 }
+    if (fim < x + largura) { ctx.fillStyle = COR.linha; ctx.fillRect(fim, y, x + largura - fim, 2) }
+  }
+
+  // atributos: barras em pé com o número em cima; o mais forte em dourado
+  const atrib = atributosDoRaioX(c)
+  titulo('ATRIBUTOS', x0 + 50, y0 + 250, w - 100, `nível entre os ${c.comparacao} da liga (0 a 100)`)
+  if (atrib.length > 0) {
+    const maior = Math.max(...atrib.map((t) => t.valor))
+    const passo = (w - 100) / atrib.length, bw = Math.min(96, passo - 40)
+    const topo = y0 + 330, alto = 220
+    atrib.forEach((t, i) => {
+      const cx = x0 + 50 + passo * i + passo / 2
+      const forte = t.valor === maior
+      const corBarra = forte ? COR.destaque : '#e6e6e6'
+      caixa(ctx, cx - bw / 2, topo, bw, alto, 14, COR.faixa)
+      const hb = Math.max(14, (alto * t.valor) / 100)
+      caixa(ctx, cx - bw / 2, topo + alto - hb, bw, hb, 14, comAlfa(corBarra, forte ? 1 : 0.85))
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'
+      fonte(ctx, 44, 900); ctx.fillStyle = forte ? COR.destaque : COR.texto
+      ctx.fillText(`${t.valor}`, cx, topo - 6)
+      ctx.textBaseline = 'top'
+      fonte(ctx, 28, 900); ctx.fillStyle = forte ? COR.destaque : COR.texto
+      ctx.fillText(t.sigla, cx, topo + alto + 16)
+      fonte(ctx, 18, 600); ctx.fillStyle = COR.suave
+      ctx.fillText(t.nome, cx, topo + alto + 50)
+    })
+  }
+
+  // onde joga: as posições em que começou os jogos (escalação), em brilho dourado; ataca para a direita
+  const yc = y0 + 680
+  const lista = (parecidos?.parecidos ?? []).slice(0, 4)
+  const fw = 520, fx = lista.length ? x0 + 50 : x0 + (w - fw) / 2
+  titulo('ONDE JOGA', x0 + 50, yc, lista.length ? fw : w - 100, 'posição na escalação')
+  const k = campo(ctx, fx, yc + 40, fw)
+  if (posicoes.length > 0) {
+    const max = Math.max(...posicoes.map((p) => p.jogos))
+    ctx.save()
+    ctx.beginPath(); ctx.rect(fx, yc + 40, fw, k.h); ctx.clip()
+    for (const p of [...posicoes].sort((u, v) => u.jogos - v.jogos)) {
+      // campo em pé (x de 0 a 100 da esquerda para a direita do time, y de 0 a 100 até o ataque) deitado para atacar à direita
+      const px = k.px((p.y / 100) * 105), py = k.py((p.x / 100) * 68)
+      const t = p.jogos / max, r = 34 + 46 * Math.sqrt(t)
+      const g = ctx.createRadialGradient(px, py, 0, px, py, r)
+      g.addColorStop(0, comAlfa(COR.destaque, 0.35 + 0.6 * t))
+      g.addColorStop(1, comAlfa(COR.destaque, 0))
+      ctx.fillStyle = g
+      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.restore()
+    campo(ctx, fx, yc + 40, fw, false)
+  }
+  fonte(ctx, 18, 600); ctx.fillStyle = COR.suave; ctx.textAlign = 'right'; ctx.textBaseline = 'top'
+  ctx.fillText('ataca →', fx + fw, yc + 46 + k.h)
+
+  // quem joga parecido
+  const xp = x0 + 610, wp = w - 610 - 50
+  if (lista.length) titulo('PARECIDOS', xp, yc, wp)
+  lista.forEach((p, i) => {
+    const y = yc + 44 + i * 84
+    caixa(ctx, xp, y, wp, 74, 14, COR.faixa)
+    caixa(ctx, xp, y, 8, 74, 4, coresDoClube(p.atleta.clube).destaque)
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+    // nome longo diminui a letra em vez de espremer
+    let tam = 24
+    do { fonte(ctx, tam, 800) } while (ctx.measureText(p.atleta.nome).width > wp - 130 && --tam > 17)
+    ctx.fillStyle = COR.texto
+    ctx.fillText(p.atleta.nome, xp + 22, y + 10 + (24 - tam) / 2, wp - 130)
+    fonte(ctx, 18, 600); ctx.fillStyle = COR.suave
+    ctx.fillText(`${p.atleta.clube} · ${p.atleta.idade} anos`, xp + 22, y + 44, wp - 130)
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle'
+    fonte(ctx, 32, 900); ctx.fillStyle = COR.destaque
+    ctx.fillText(`${Math.round(p.semelhanca)}%`, xp + wp - 16, y + 38)
+  })
+
+  // pontos fortes: os 3 números de maior percentil (com o ranking no setor) e o de menor, como ponto de atenção
+  const yf = yc + 90 + k.h
+  titulo('PONTOS FORTES', x0 + 50, yf, w - 100)
+  const itens = itensDoRaioX(c).filter((i) => i.percentil != null && i.valor != null)
+  // ponto forte é o que está na metade de cima do setor (sempre ao menos um, o melhor dele)
+  const fortes = [...itens].sort((u, v) => v.percentil! - u.percentil!).filter((i, n) => n === 0 || i.percentil! >= 50).slice(0, 3)
+  // o ponto de atenção só sai do que importa para a posição: os dois primeiros blocos do setor e o avançado (passe decisivo baixo
+  // não é problema de zagueiro)
+  const principais = new Set(c.blocos.filter((b, n) => n < 2 || b.nome.startsWith('Avançado')).flatMap((b) => b.itens.map((i) => i.chave)))
+  const fraco = [...itens].sort((u, v) => u.percentil! - v.percentil!).find((i) => !fortes.includes(i) && i.percentil! < 40 && principais.has(i.chave))
+  const fmt = (i: ItemDoCartao) => i.porcentagem ? `${Math.round(i.valor!)}%` : `${i.valor!.toFixed(i.valor! >= 10 ? 1 : 2).replace('.', ',')} por 90`
+  const linha = (i: ItemDoCartao, y: number, atencao: boolean) => {
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left'
+    fonte(ctx, 27, 800); ctx.fillStyle = atencao ? '#ffb347' : COR.texto
+    ctx.fillText(`${atencao ? '⚠ ' : ''}${i.nome}`, x0 + 50, y)
+    fonte(ctx, 24, 600); ctx.fillStyle = COR.suave
+    ctx.fillText(fmt(i), x0 + 520, y)
+    ctx.textAlign = 'right'; fonte(ctx, 26, 900)
+    ctx.fillStyle = atencao ? '#ffb347' : i.posicao != null && i.posicao <= 3 ? COR.destaque : COR.texto
+    ctx.fillText(i.posicao != null ? `${i.posicao}º de ${i.total}` : '', x0 + w - 50, y)
+  }
+  fortes.forEach((i, n) => linha(i, yf + 48 + n * 46, false))
+  if (fraco) linha(fraco, yf + 48 + fortes.length * 46, true)
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+  textoNaCaixa(ctx, `Por 90 min, contra ${c.comparados} ${c.comparacao} da liga com 450+ min. Dourado = o ponto mais forte · ⚠ = ponto de atenção.`,
+    x0 + 50, y0 + h - 60, w - 100, 50, 19, 15, COR.suave, 600)
+  await baixar(tela, `raio-x-${nomeDeArquivo(a.nome)}`)
 }
 
 /**

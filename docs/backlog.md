@@ -356,6 +356,11 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       - o que os clubes usam para garimpar: Wyscout, Hudl StatsBomb, SkillCorner (físico), TransferRoom (mercado),
         SciSports e Scout7. O fluxo deles: filtro por dado → vídeo → observação ao vivo → lista curta → "time sombra"
         (shadow team) por posição → relatório.
+    - **Raio-X do atleta FEITO em 02/12/2026** (cartão de vídeo, botão "🩻 Raio-X" no painel do atleta), inspirado no card de jogador
+      do Simonetti: iniciais nas cores do clube e a nota em destaque; 6 barras de atributo (FIN, DRI, CRI, PAS, DEF, DUE = média dos
+      percentis no setor; goleiro só DEF e PAS), o mais forte em dourado; "onde joga" pela posição na escalação (não temos mapa de
+      calor da temporada); 4 parecidos com %; até 3 pontos fortes (metade de cima do setor) com o ranking e 1 ponto de atenção
+      tirado só dos blocos principais da posição.
     - **Telas (ordem sugerida):**
       1. Painel do atleta com radar de percentis por função (contra a liga dele e na régua da Série A), barras de percentil por
          grupo (finalização, criação, defesa, posse) e linha do tempo da nota por jogo.

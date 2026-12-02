@@ -4,7 +4,7 @@ import { BarraDeEstilo, CampoDePosicoes } from './Campo'
 import { CartaoAtleta, Medidor, Retrato, euros } from './Componentes'
 import { GaleriaVideo } from './GaleriaVideo'
 import { CartaoTime } from './PainelTime'
-import { cartaoDoAtleta, cartaoLadoALado, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
+import { cartaoDoAtleta, cartaoLadoALado, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
 
 type Props = {
   atleta: ResumoAtleta
@@ -27,6 +27,17 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
   async function paraVideo(todos = false) {
     setGerando(true)
     try { const c = await api.cartaoDoAtleta(atleta.id, atleta.temporada, todos); setGaleria(await coletar(() => cartaoDoAtleta(c))) }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para gerar o cartão.') }
+    finally { setGerando(false) }
+  }
+
+  // Raio-x: o card de jogador (atributos, onde joga, parecidos e pontos fortes); os parecidos vêm junto se ainda não abriram
+  async function raioX() {
+    setGerando(true)
+    try {
+      const [c, p] = await Promise.all([api.cartaoDoAtleta(atleta.id, atleta.temporada), parecidos ? Promise.resolve(parecidos) : api.parecidos(atleta.id, atleta.temporada).catch(() => null)])
+      setGaleria(await coletar(() => cartaoRaioX(c, detalhe?.posicoes ?? [], p)))
+    }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para gerar o cartão.') }
     finally { setGerando(false) }
   }
@@ -103,6 +114,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
         {a.nota != null && (
           <div className="prancheta-botoes">
             <button className="botao-prancheta" onClick={() => paraVideo()} disabled={gerando}>{gerando ? 'Gerando…' : '🎬 Cartão para vídeo'}</button>
+            <button className="botao-prancheta" onClick={raioX} disabled={gerando || !detalhe} title="Card de jogador: atributos, onde joga, parecidos e pontos fortes">🩻 Raio-X</button>
             {a.setor !== 'Goleiro' && (
               <button className="botao-prancheta" onClick={() => paraVideo(true)} disabled={gerando}
                 title="O mesmo cartão comparado com todos os jogadores de linha da liga, e não só com o setor (bom para quem joga entre setores)">🎬 Contra todos de linha</button>
