@@ -150,12 +150,16 @@ public class AtletasNovosTests
 {
     static readonly Dictionary<string, List<(int Id, string Nome, string? Completo)>> Cadastro = ReligarDesempenhos.Indice(
     [
-        (1, "T. Cuello", "Tomás Cuello"), (2, "Gabriel Pereira", null), (3, "Gabriel Menino", null), (4, "Léo Jardim", null),
+        (1, "T. Cuello", "Tomás Cuello"), (2, "Gabriel Pereira", null), (3, "Gabriel Menino", null), (4, "Léo Jardim", null), (5, "Kaio César", null), (6, "Palacios", null),
     ]);
 
     [Fact]
-    public void Transferencia_liga_no_unico_atleta_com_ligacao_forte()
-        => Assert.Equal(("ligar", (int?)1), ReligarDesempenhos.DecidirNovo("Tomás Cuello", Cadastro));
+    public void Transferencia_liga_so_com_o_nome_igual_e_unico()
+    {
+        Assert.Equal(("ligar", (int?)5), ReligarDesempenhos.DecidirNovo("Kaio Cesar", Cadastro));
+        Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Tomás Cuello", Cadastro).Decisao); // parecido não basta no cadastro inteiro
+        Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Yorleys Mena Palacios", Cadastro).Decisao);
+    }
 
     [Fact]
     public void Ninguem_parecido_cria()

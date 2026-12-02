@@ -130,7 +130,8 @@ public class ReligarDesempenhos(ScoutDbContext db, ILogger<ReligarDesempenhos> l
         if (pontos.Count == 0) return tokens.Count == 1 && candidatos.Count > 0 ? ("dúvida", null) : ("criar", null);
         var melhor = pontos.Max(x => x.Forca);
         var ids = pontos.Where(x => x.Forca == melhor).Select(x => x.Id).Distinct().ToList();
-        return melhor >= 2 && ids.Count == 1 ? ("ligar", ids[0]) : ("dúvida", null);
+        // no cadastro inteiro (não só no clube) só o nome igual, com nome e sobrenome: "Palacios" ou "Yago" casam com gente demais
+        return melhor == 3 && tokens.Count >= 2 && ids.Count == 1 ? ("ligar", ids[0]) : ("dúvida", null);
     }
 
     /// <summary>Decide o atleta de cada linha (id da linha → atleta). Na dúvida, não liga.</summary>
