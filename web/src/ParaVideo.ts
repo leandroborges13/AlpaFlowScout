@@ -1,4 +1,4 @@
-import type { AnalisePartida, CartaoDoAtleta, LadoALado, HistoricoDePalpites, Palpite, PlacarAoVivo, CalorDoJogador, DesempenhoNoJogo, FinalizacaoNoMapa, MapaDaPartida, EstiloNaLiga, DetalheAtleta } from './api'
+import type { AnalisePartida, CartaoDoAtleta, LadoALado, HistoricoDePalpites, Palpite, PlacarAoVivo, CalorDoJogador, DesempenhoNoJogo, FinalizacaoNoMapa, MapaDaPartida, EstiloNaLiga, DetalheAtleta, TimeXTime } from './api'
 import { comAlfa, coresDoClube, coresDoJogo } from './Cores'
 
 // "Para vídeo": cartões 1080x1920 (9:16) para os Shorts do canal Galo na Lupa (@galonalupa), desenhados em canvas e baixados como PNG.
@@ -939,6 +939,105 @@ export async function cartaoEstiloNaLiga(a: EstiloNaLiga, b?: EstiloNaLiga | nul
   fonte(ctx, 19, 600); ctx.fillStyle = COR.suave
   ctx.fillText(`Posição entre os ${a.metricas[0]?.total ?? 20} times · 1º = quem mais faz · dourado = 3 de cima ou de baixo · fonte: ${a.fonte}`, x0 + 40, y0 + h - rodape + 14, w - 80)
   await baixar(tela, `estilo-${nomeDeArquivo(nome(a))}-x-${nomeDeArquivo(nome(b))}`)
+}
+
+// ---------- Time x time nos números do ano (backlog item 20) ----------
+
+/**
+ * Cartão "time x time": os dois times da mesma liga lado a lado (posição, pontos, campanha, gols, xG e o melhor jogador pela nota),
+ * com o número de quem leva a melhor em dourado, e embaixo os clássicos do ano com o placar. Vai junto com o cartão
+ * "como joga cada um" (estilo na liga) quando os dois times têm métricas.
+ */
+export async function cartaoTimeXTime(x: TimeXTime) {
+  await prontoParaDesenhar()
+  const { a, b } = x
+  const nome = (t: { id: number; nome: string }) => (t.id === TIME_DO_CANAL ? 'Galo' : t.nome)
+  const nomeDoClube = (id: number, n: string) => (id === TIME_DO_CANAL ? 'Galo' : n)
+  const [tela, ctx] = novaTela()
+  moldura(ctx, `Nos números · ${a.time.competicao} ${a.time.temporada}`, `${nome(a.time)} x ${nome(b.time)}`, 64)
+  const x0 = JANELA.x, y0 = JANELA.y, w = JANELA.w, h = A - 200 - JANELA.y
+  caixa(ctx, x0, y0, w, h, 32, COR.painel)
+  const cores = [coresDoClube(a.time.nome).destaque, coresDoClube(b.time.nome).destaque]
+
+  // cabeçalho: nome e "jogos" de cada lado, com a faixa da cor do clube
+  ;[a, b].forEach((s, i) => {
+    ctx.textBaseline = 'top'; ctx.textAlign = i ? 'right' : 'left'
+    caixa(ctx, i ? x0 + w - 14 : x0, y0 + 26, 14, 70, 7, cores[i])
+    fonte(ctx, 44, 900); ctx.fillStyle = COR.texto
+    ctx.fillText(nome(s.time), i ? x0 + w - 40 : x0 + 40, y0 + 28, w / 2 - 60)
+    fonte(ctx, 20, 700); ctx.fillStyle = COR.suave
+    ctx.fillText(`${s.time.jogos} jogos na liga`, i ? x0 + w - 40 : x0 + 40, y0 + 82)
+  })
+
+  const dec = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  // cada linha: rótulo, texto de cada lado e o número que decide quem vence (menor = melhor quando `menor`)
+  type Linha = { rotulo: string; ta: string; tb: string; va: number | null; vb: number | null; menor?: boolean; sub?: [string, string] }
+  const ls: Linha[] = [
+    ...(a.time.posicao && b.time.posicao ? [{ rotulo: 'Posição', ta: `${a.time.posicao}º`, tb: `${b.time.posicao}º`, va: a.time.posicao, vb: b.time.posicao, menor: true }] : []),
+    { rotulo: 'Pontos', ta: `${a.time.pontos}`, tb: `${b.time.pontos}`, va: a.time.pontos, vb: b.time.pontos },
+    { rotulo: 'Campanha', ta: `${a.time.vitorias}V ${a.time.empates}E ${a.time.derrotas}D`, tb: `${b.time.vitorias}V ${b.time.empates}E ${b.time.derrotas}D`, va: a.time.vitorias, vb: b.time.vitorias },
+    { rotulo: 'Gols marcados', ta: `${a.time.golsPro}`, tb: `${b.time.golsPro}`, va: a.time.golsPro, vb: b.time.golsPro },
+    { rotulo: 'Gols sofridos', ta: `${a.time.golsContra}`, tb: `${b.time.golsContra}`, va: a.time.golsContra, vb: b.time.golsContra, menor: true },
+    ...(a.xgPorJogo != null && b.xgPorJogo != null ? [
+      { rotulo: 'xG por jogo', ta: dec(a.xgPorJogo), tb: dec(b.xgPorJogo), va: a.xgPorJogo, vb: b.xgPorJogo },
+      { rotulo: 'xG sofrido por jogo', ta: dec(a.xgSofridoPorJogo!), tb: dec(b.xgSofridoPorJogo!), va: a.xgSofridoPorJogo, vb: b.xgSofridoPorJogo, menor: true },
+    ] : []),
+    ...(a.melhor?.nota != null && b.melhor?.nota != null ? [{
+      rotulo: 'Melhor pela nota da IA', ta: `${Math.round(a.melhor.nota)}`, tb: `${Math.round(b.melhor.nota)}`, va: a.melhor.nota, vb: b.melhor.nota,
+      sub: [a.melhor.nome, b.melhor.nome] as [string, string],
+    }] : []),
+  ]
+
+  const jogos = x.confrontos.slice(-4)
+  const rodape = 60
+  const blocoJogos = jogos.length ? 76 + jogos.length * 60 : 0
+  const topo = y0 + 130
+  const passo = Math.min(130, (h - (topo - y0) - rodape - blocoJogos) / ls.length)
+  ls.forEach((l, k) => {
+    const y = topo + k * passo, meio = y + passo / 2
+    ctx.fillStyle = COR.linha; ctx.fillRect(x0 + 40, y, w - 80, 2)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    fonte(ctx, 26, 800); ctx.fillStyle = COR.suave
+    ctx.fillText(l.rotulo, L / 2, meio, 360)
+    const vence = l.va == null || l.vb == null || l.va === l.vb ? null : (l.menor ? l.va < l.vb : l.va > l.vb) ? 0 : 1
+    ;[l.ta, l.tb].forEach((t, i) => {
+      ctx.textAlign = i ? 'right' : 'left'
+      const xx = i ? x0 + w - 40 : x0 + 40
+      fonte(ctx, t.length > 6 ? 40 : 54, 900); ctx.fillStyle = vence === i ? COR.destaque : COR.texto
+      ctx.fillText(t, xx, meio - (l.sub ? 16 : 0), 250)
+      if (l.sub) { fonte(ctx, 22, 700); ctx.fillStyle = COR.suave; ctx.fillText(l.sub[i], xx, meio + 30, 250) }
+    })
+  })
+
+  // os clássicos do ano, do mais antigo ao mais recente (no máximo os 4 últimos), com o saldo de todos no título
+  if (jogos.length) {
+    let y = topo + ls.length * passo
+    ctx.fillStyle = COR.linha; ctx.fillRect(x0 + 40, y, w - 80, 2)
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    const venceu = (id: number) => x.confrontos.filter((p) => p.golsMandante != null && p.golsVisitante != null && p.golsMandante !== p.golsVisitante
+      && (p.golsMandante > p.golsVisitante ? p.mandanteId : p.visitanteId) === id).length
+    const va = venceu(a.time.id), vb = venceu(b.time.id), em = x.confrontos.length - va - vb
+    const saldo = `${nome(a.time)} ${va} · ${em} ${em === 1 ? 'empate' : 'empates'} · ${nome(b.time)} ${vb}`
+    fonte(ctx, 26, 800); ctx.fillStyle = COR.destaque
+    ctx.fillText(`${x.confrontos.length === 1 ? 'O clássico' : 'Os clássicos'} de ${a.time.temporada}: ${saldo}`, L / 2, y + 42, w - 80)
+    y += 76
+    for (const p of jogos) {
+      const d = new Date(p.data)
+      const data = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+      caixa(ctx, x0 + 40, y, w - 80, 50, 25, COR.faixa)
+      fonte(ctx, 22, 700); ctx.fillStyle = COR.suave; ctx.textAlign = 'left'
+      ctx.fillText(`${data} · ${p.competicao}`, x0 + 64, y + 25, 320)
+      fonte(ctx, 28, 900); ctx.fillStyle = COR.texto; ctx.textAlign = 'right'
+      ctx.fillText(`${nomeDoClube(p.mandanteId, p.mandante)} ${p.golsMandante ?? '-'} x ${p.golsVisitante ?? '-'} ${nomeDoClube(p.visitanteId, p.visitante)}`, x0 + w - 64, y + 25, w - 440)
+      y += 60
+    }
+  }
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+  fonte(ctx, 19, 600); ctx.fillStyle = COR.suave
+  const xg = a.jogosComXg ? ` · xG: PitchAPI` : ''
+  ctx.fillText(`Dourado = quem leva a melhor · nota de 0 a 100, só de quem segue no clube${xg}`, x0 + 40, y0 + h - rodape + 14, w - 80)
+  await baixar(tela, `${nomeDeArquivo(nome(a.time))}-x-${nomeDeArquivo(nome(b.time))}-${a.time.temporada}`)
 }
 
 // ---------- Trajetória em gols (backlog item 25): o que o atleta fez em cada clube e temporada ----------

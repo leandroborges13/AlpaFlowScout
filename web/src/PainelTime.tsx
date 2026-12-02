@@ -3,7 +3,7 @@ import { PranchetaTatica } from './Prancheta'
 import { api, type DetalheTime, type EstiloNaLiga, type NecessidadeNaFuncao, type ResumoAtleta, type ResumoTime, type ResumoTreinador } from './api'
 import { CartaoAtleta, Medidor } from './Componentes'
 import { GaleriaVideo } from './GaleriaVideo'
-import { cartaoEstiloNaLiga, coletar, type Cartao } from './ParaVideo'
+import { cartaoEstiloNaLiga, cartaoTimeXTime, coletar, type Cartao } from './ParaVideo'
 
 /** Escudo do time (pequeno, uso informativo: aparece também no modo gravação), ou as iniciais quando não há escudo. */
 export function Escudo({ time, grande = false }: { time: Pick<ResumoTime, 'nome' | 'escudo'>; grande?: boolean }) {
@@ -94,6 +94,7 @@ export function PainelTime({ time, gravacao, onFechar, onAbrirAtleta, onAbrirTre
         </div>
         <div className="prancheta-botoes">
           <button className="btn" onClick={() => setPrancheta(true)}>🧩 Prancheta: monte a escalação</button>
+          {!t.copa && <TimeXTimeBotao time={t} />}
         </div>
         {prancheta && <PranchetaTatica clubeId={t.id} time={t.nome} onFechar={() => setPrancheta(false)} />}
 
@@ -278,4 +279,43 @@ export function ListaDeEsquemas({ esquemas }: { esquemas: DetalheTime['esquemas'
 export function Periodo(inicio: string, fim: string, noCargo: boolean) {
   const d = (s: string) => new Date(s).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
   return noCargo ? `desde ${d(inicio)}` : `${d(inicio)} a ${d(fim)}`
+}
+
+/**
+ * "⚖️ Time x time" (item 20): escolhe outro time da mesma liga e gera o cartão dos dois nos números do ano, mais o "como joga
+ * cada um" quando os dois têm métricas de estilo. A lista dos times só é buscada quando abre.
+ */
+function TimeXTimeBotao({ time }: { time: ResumoTime }) {
+  const [rivais, setRivais] = useState<ResumoTime[] | null>(null)
+  const [galeria, setGaleria] = useState<{ titulo: string; cartoes: Cartao[] } | null>(null)
+  const [estado, setEstado] = useState<string | null>(null)
+  const abrir = () => {
+    if (rivais) return
+    api.times(time.competicaoId, time.temporada)
+      .then((ts) => setRivais(ts.filter((x) => x.id !== time.id).sort((x, y) => (x.posicao ?? 99) - (y.posicao ?? 99))))
+      .catch((e) => setEstado(e.message))
+  }
+  const gerar = async (outro: number) => {
+    setEstado('Montando o cartão…')
+    try {
+      const x = await api.timeXTime(time.id, outro, time.competicaoId, time.temporada)
+      const cartoes = await coletar(async () => {
+        await cartaoTimeXTime(x)
+        if (x.estiloA && x.estiloB) await cartaoEstiloNaLiga(x.estiloA, x.estiloB)
+      })
+      setGaleria({ titulo: `${x.a.time.nome} x ${x.b.time.nome}`, cartoes })
+      setEstado(null)
+    } catch (e) { setEstado((e as Error).message) }
+  }
+  return (
+    <>
+      <select className="btn" value="" onFocus={abrir} onMouseDown={abrir} onChange={(e) => e.target.value && gerar(Number(e.target.value))}
+        aria-label="Comparar com outro time">
+        <option value="">⚖️ Time x time: comparar com…</option>
+        {(rivais ?? []).map((r) => <option key={r.id} value={r.id}>{r.posicao ? `${r.posicao}º ` : ''}{r.nome}</option>)}
+      </select>
+      {estado && <span className="card-sub" style={{ marginLeft: 8 }}>{estado}</span>}
+      {galeria && <GaleriaVideo titulo={galeria.titulo} cartoes={galeria.cartoes} onFechar={() => setGaleria(null)} />}
+    </>
+  )
 }

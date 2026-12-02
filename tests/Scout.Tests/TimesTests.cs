@@ -152,3 +152,41 @@ public class TimesTests
         Assert.Null(Importador.LerXg(Lista("""[{"type":"Fouls","value":12}]""")));
     }
 }
+
+/// <summary>Time x time nos números do ano (backlog item 20).</summary>
+public class TimeXTimeTests
+{
+    [Fact]
+    public void Xg_so_conta_jogo_com_os_dois_lados()
+    {
+        var porJogo = new List<(int, int, double)>
+        {
+            (1, 10, 1.5), (1, 20, 0.5),
+            (2, 10, 2.0), (2, 30, 1.0),
+            (3, 10, 3.0), // sem o rival: fica de fora (o sofrido sairia zero)
+            (4, 20, 1.0), (4, 30, 1.0),
+        };
+        var (pro, contra, jogos) = Scout.Application.Consultas.ObterTimeXTimeHandler.Xg(porJogo, 10);
+        Assert.Equal(2, jogos);
+        Assert.Equal(1.75, pro);
+        Assert.Equal(0.75, contra);
+        Assert.Equal((null, null, 0), Scout.Application.Consultas.ObterTimeXTimeHandler.Xg(porJogo, 99));
+    }
+
+    [Fact]
+    public void Melhor_jogador_tira_goleiro_quem_saiu_e_quem_jogou_pouco()
+    {
+        Scout.Application.Analise.LinhaAnalise L(int id, Setor setor, int minutos, double nota) =>
+            new() { AtletaId = id, Nome = $"a{id}", ClubeIds = [10], Setor = setor, Minutos = minutos, Nota = nota };
+        var linhas = new[]
+        {
+            L(1, Setor.Goleiro, 3000, 95), // goleiro: outra escala
+            L(2, Setor.Ataque, 2500, 90),  // saiu do clube
+            L(3, Setor.Meio, 900, 88),     // menos de 40% dos 3000 minutos
+            L(4, Setor.Defesa, 2000, 70),
+            L(5, Setor.Meio, 1300, 75),
+        };
+        var melhor = Scout.Application.Consultas.ObterTimeXTimeHandler.Melhor(linhas, 10, new HashSet<int> { 2 });
+        Assert.Equal(5, melhor?.AtletaId);
+    }
+}

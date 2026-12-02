@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<BuscarOportunidades, IReadOnlyList<ResumoAtleta>>, BuscarOportunidadesHandler>();
         services.AddScoped<IQueryHandler<ListarTimes, IReadOnlyList<ResumoTime>>, ListarTimesHandler>();
         services.AddScoped<IQueryHandler<ObterTime, DetalheTime?>, ObterTimeHandler>();
+        services.AddScoped<IQueryHandler<ObterTimeXTime, TimeXTime?>, ObterTimeXTimeHandler>();
         services.AddScoped<IQueryHandler<BuscarTimesComCarencia, IReadOnlyList<TimeComCarencia>>, BuscarTimesComCarenciaHandler>();
         services.AddScoped<IQueryHandler<TimesParaAtleta, ResultadoTimesParaAtleta?>, TimesParaAtletaHandler>();
         services.AddScoped<IQueryHandler<ListarTreinadores, IReadOnlyList<ResumoTreinador>>, ListarTreinadoresHandler>();

@@ -143,6 +143,9 @@ export type EncaixeEmTime = {
   titularesAtuais: TitularNaFuncao[]
 }
 
+export type LadoTimeXTime = { time: ResumoTime; xgPorJogo: number | null; xgSofridoPorJogo: number | null; jogosComXg: number; melhor: ResumoAtleta | null }
+export type TimeXTime = { a: LadoTimeXTime; b: LadoTimeXTime; confrontos: ResumoPartida[]; estiloA: EstiloNaLiga | null; estiloB: EstiloNaLiga | null }
+
 export type TimesParaAtleta = { atleta: ResumoAtleta; times: EncaixeEmTime[]; observacoes: string[] }
 
 export type Mensagem = { papel: 'user' | 'assistant'; texto: string; atletas?: ResumoAtleta[]; times?: ResumoTime[]; treinadores?: ResumoTreinador[]; partidas?: ResumoPartida[] }
@@ -188,6 +191,11 @@ export const api = {
   busca: (filtros: Record<string, unknown>) =>
     pedir<{ encontrados: number; atletas: ResumoAtleta[]; observacoes: string[] }>('/api/busca', { method: 'POST', body: JSON.stringify(filtros) }),
   resumoIa: (id: number, temporada: number) => pedir<{ texto: string }>(`/api/atletas/${id}/resumo-ia?temporada=${temporada}`),
+  /** Times de uma liga e temporada (a tabela). */
+  times: (competicao: number, temporada: number) => pedir<ResumoTime[]>(`/api/times?competicao=${competicao}&temporada=${temporada}`),
+  /** Time x time nos números do ano (item 20): campanha, gols, xG, melhor jogador, clássicos do ano e o estilo de cada um. */
+  timeXTime: (id: number, outro: number, competicao: number, temporada: number) =>
+    pedir<TimeXTime>(`/api/times/${id}/contra/${outro}?competicao=${competicao}&temporada=${temporada}`),
   time: (id: number, competicao: number, temporada: number) =>
     pedir<DetalheTime>(`/api/times/${id}?competicao=${competicao}&temporada=${temporada}`),
   /** Estilo do time na liga (pressão, recuperações altas, field tilt...); null quando não há métricas de time. */

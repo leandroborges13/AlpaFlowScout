@@ -124,6 +124,13 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       - Pode virar um botão "Comentar o jogo" no painel da partida.
 
 20. **Galo x Cruzeiro nos números do ano** — ideia de 18/11/2026, a partir do vidIQ
+    - **Cartão "time x time" FEITO em 02/12/2026** (ObterTimeXTime, GET /api/times/{id}/contra/{outro}; cartaoTimeXTime no
+      ParaVideo.ts): no painel do time, o seletor "⚖️ Time x time: comparar com…" (times da mesma liga pela posição) gera dois
+      cartões: os números do ano (posição, pontos, campanha, gols pró e sofridos, xG feito e sofrido por jogo somado dos atletas
+      na PitchAPI, melhor jogador pela nota entre quem segue no clube e jogou 40%+ dos minutos do mais usado, sem goleiro) com o
+      dourado em quem leva a melhor, e embaixo os clássicos do ano em todas as competições (até 4, com o saldo); mais o "como joga
+      cada um" do estilo na liga. Galo x Cruzeiro 2026 (banco local): 8º x 3º, 52 x 69 pontos, xG 1,29 x 1,60, Vitor Hugo 63 x
+      Jonathan 79; clássicos Galo 2 · 1 empate · Cruzeiro 1.
     - **Fazer:** na semana seguinte à final.
     - **Por quê:** entre os Shorts que mais estouraram no nicho do Galo no mês, a rivalidade com o Cruzeiro (zoação e "reação dos
       rivais") aparece várias vezes, com 50 a 200 mil views. Com dados dá para entrar nesse assunto sem baixar o nível.
