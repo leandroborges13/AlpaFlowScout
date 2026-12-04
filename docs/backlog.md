@@ -373,6 +373,10 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       2026, quase todos de liga de fora: o PreencherNascimentos só lê clubes das ligas brasileiras e das copas. CORRIGIDO em 04/12:
       a coleta de valores (que já lê o elenco dos clubes de fora na Bzzoiro) completa a data quando falta; `valores-bzzoiro 1000 sem-data`
       relê os clubes com atleta sem data.
+      **A Bzzoiro aposentou a API v1 (410 Gone, visto em 04/12/2026):** tudo migrado para /api/v2/ no mesmo dia (agenda, copas,
+      buracos da PitchAPI, nascimentos e valores). Mudanças: times do evento por `home_team_id`/`home_team`; temporada por
+      `season_id` (o ano vem de /api/v2/leagues/{id}/ → current_season); elenco por `team_id`; `market_value_eur`; desempenho por jogo
+      em /api/v2/events/{id}/player-stats/ (só ids: nome pelo elenco dos dois times; drible = total_contest/won_contest).
     - **Telas (ordem sugerida):**
       1. Painel do atleta com radar de percentis por função (contra a liga dele e na régua da Série A), barras de percentil por
          grupo (finalização, criação, defesa, posse) e linha do tempo da nota por jogo.

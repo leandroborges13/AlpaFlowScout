@@ -42,10 +42,8 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         var de = DateTime.UtcNow.AddDays(-60).ToString("yyyy-MM-dd");
         var ate = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd");
         foreach (var liga in Ligas)
-            foreach (var ev in await TodasAsPaginas($"/api/events/?league={liga}&date_from={de}&date_to={ate}", chave, ct))
-                foreach (var lado in new[] { "home_team_obj", "away_team_obj" })
-                    if (ev.TryGetProperty(lado, out var t) && t.ValueKind == JsonValueKind.Object && Int(t, "id") is { } id)
-                        times[id] = (Texto(t, "name") ?? "", Texto(t, "short_name"));
+            foreach (var ev in await TodasAsPaginas($"/api/v2/events/?league={liga}&date_from={de}&date_to={ate}", chave, ct))
+                foreach (var (id, nome) in TimesDoEvento(ev)) times[id] = (nome, null);
 
         int ligados = 0, preenchidos = 0, duvidosos = 0;
         foreach (var ((clubeId, clube), candidatos) in semData)
@@ -53,7 +51,7 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
             var bz = times.Where(t => MesmoClube(clube, t.Value.Nome, t.Value.Curto)).Select(t => t.Key).ToList();
             if (bz.Count != 1) continue;
             ligados++;
-            var elenco = await TodasAsPaginas($"/api/players/?team={bz[0]}", chave, ct);
+            var elenco = await TodasAsPaginas($"/api/v2/players/?team_id={bz[0]}", chave, ct);
             // Cada atleta nosso → as datas que a Bzzoiro tem para ele (duplicata com datas diferentes = dúvida, não usa)
             var datas = new Dictionary<int, HashSet<DateOnly>>();
             foreach (var p in elenco)
@@ -102,7 +100,7 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         var ate = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd");
         foreach (var (ligaBz, competicao) in Copas)
         {
-            var eventos = (await TodasAsPaginas($"/api/events/?league={ligaBz}&date_from={de}&date_to={ate}", chave, ct))
+            var eventos = (await TodasAsPaginas($"/api/v2/events/?league={ligaBz}&date_from={de}&date_to={ate}", chave, ct))
                 .Where(e => Texto(e, "status") == "finished")
                 .OrderByDescending(e => Texto(e, "event_date"));
             foreach (var ev in eventos)
@@ -117,9 +115,9 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                 if (partida is null) { semPar++; continue; }
                 if (partida.BzzoiroImportada || !partida.Encerrada || !(daSerieA.Contains(partida.MandanteId) || daSerieA.Contains(partida.VisitanteId))) continue;
 
-                var stats = await TodasAsPaginas($"/api/player-stats/?event={idBz}", chave, ct);
+                var stats = await TodasAsPaginas($"/api/v2/events/{idBz}/player-stats/", chave, ct);
                 if (stats.Count == 0) continue; // jogo sem números por atleta (ou freio da Bzzoiro): tenta de novo amanhã
-                var (n, l) = await GravarCopa(partida, stats, clubes, ct);
+                var (n, l) = await GravarCopa(partida, ev, stats, chave, ct);
                 partida.BzzoiroId = idBz;
                 partida.BzzoiroImportada = true;
                 await db.SaveChangesAsync(ct);
@@ -151,7 +149,7 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         var ate = faltam.Max(p => p.Data).AddDays(1).ToString("yyyy-MM-dd");
         foreach (var ligaBz in ligasBz)
         {
-            var eventos = (await TodasAsPaginas($"/api/events/?league={ligaBz}&date_from={de}&date_to={ate}", chave, ct))
+            var eventos = (await TodasAsPaginas($"/api/v2/events/?league={ligaBz}&date_from={de}&date_to={ate}", chave, ct))
                 .Where(e => Texto(e, "status") == "finished").ToList();
             foreach (var partida in faltam.Where(p => !p.BzzoiroImportada).OrderByDescending(p => p.Data))
             {
@@ -163,9 +161,9 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                     && (MesmoClube(clubes.GetValueOrDefault(partida.MandanteId, ""), Texto(e, "home_team") ?? "", null)
                         || MesmoClube(clubes.GetValueOrDefault(partida.VisitanteId, ""), Texto(e, "away_team") ?? "", null)));
                 if (ev.ValueKind != JsonValueKind.Object || Int(ev, "id") is not { } idBz) { semPar++; continue; }
-                var stats = await TodasAsPaginas($"/api/player-stats/?event={idBz}", chave, ct);
+                var stats = await TodasAsPaginas($"/api/v2/events/{idBz}/player-stats/", chave, ct);
                 if (stats.Count == 0) continue;
-                var (n, l) = await GravarCopa(partida, stats, clubes, ct);
+                var (n, l) = await GravarCopa(partida, ev, stats, chave, ct);
                 partida.BzzoiroId = idBz;
                 partida.BzzoiroImportada = true;
                 await db.SaveChangesAsync(ct);
@@ -177,12 +175,20 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         return new(jogos, atletas, ligados, semPar);
     }
 
-    async Task<(int Atletas, int Ligados)> GravarCopa(Domain.Partida partida, List<JsonElement> stats, Dictionary<int, string> clubes, CancellationToken ct)
+    /// <summary>
+    /// Grava o desempenho por atleta de um jogo (API v2: /api/v2/events/{id}/player-stats/). A v2 traz só os ids do atleta e do time:
+    /// o lado sai do time do evento (o jogo foi ligado com o mandante da Bzzoiro = o nosso) e o nome, do elenco dos dois times
+    /// (/api/v2/players/?team_id=), com /api/v2/players/{id}/ para quem não está mais no elenco.
+    /// </summary>
+    async Task<(int Atletas, int Ligados)> GravarCopa(Domain.Partida partida, JsonElement ev, List<JsonElement> stats, string chave, CancellationToken ct)
     {
-        var times = TimesDoJogo(stats.Select(s => s.TryGetProperty("player", out var p) ? Texto(p, "team") : null),
-            clubes.GetValueOrDefault(partida.MandanteId, ""), clubes.GetValueOrDefault(partida.VisitanteId, ""));
-        int? Clube(string? time) =>
-            time is null || !times.TryGetValue(time, out var lado) ? null : lado ? partida.MandanteId : partida.VisitanteId;
+        var casaBz = Int(ev, "home_team_id");
+        var foraBz = Int(ev, "away_team_id");
+        int? Clube(int? time) => time is null ? null : time == casaBz ? partida.MandanteId : time == foraBz ? partida.VisitanteId : null;
+        var nomesBz = new Dictionary<int, (string Nome, string? Curto)>();
+        foreach (var t in new[] { casaBz, foraBz }.OfType<int>())
+            foreach (var p in await TodasAsPaginas($"/api/v2/players/?team_id={t}", chave, ct))
+                if (Int(p, "id") is { } id) nomesBz[id] = (Texto(p, "name") ?? "?", Texto(p, "short_name"));
         var ids = new[] { partida.MandanteId, partida.VisitanteId };
         var candidatos = (await db.Estatisticas.Where(e => ids.Contains(e.ClubeId) && e.Temporada == partida.Temporada)
                 .Select(e => new { e.ClubeId, e.AtletaId, e.Atleta.Nome, e.Atleta.NomeCompleto }).ToListAsync(ct))
@@ -194,13 +200,15 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         var vistos = new HashSet<string>();
         foreach (var s in stats)
         {
-            if (!s.TryGetProperty("player", out var p) || Int(p, "id") is not { } pid || !vistos.Add(pid.ToString())) continue;
-            if (Clube(Texto(p, "team")) is not { } clubeId) continue;
+            if (Int(s, "player_id") is not { } pid || !vistos.Add(pid.ToString())) continue;
+            if (Clube(Int(s, "team_id")) is not { } clubeId) continue;
             var minutos = (int)(Num(s, "minutes_played") ?? 0);
             if (minutos <= 0) continue;
-            var nome = Texto(p, "name") ?? "?";
+            if (!nomesBz.TryGetValue(pid, out var nomeBz) && await Buscar($"/api/v2/players/{pid}/", chave, ct) is { } avulso)
+                nomesBz[pid] = nomeBz = (Texto(avulso, "name") ?? "?", Texto(avulso, "short_name"));
+            var nome = nomeBz.Nome ?? "?";
             var atletaId = candidatos.TryGetValue(clubeId, out var lista)
-                ? LigarNomes.Ligar(nome, lista) ?? LigarNomes.Ligar(Texto(p, "short_name") ?? "", lista)
+                ? LigarNomes.Ligar(nome, lista) ?? LigarNomes.Ligar(nomeBz.Curto ?? "", lista)
                 : null;
             int I(string k) => (int)Math.Round(Num(s, k) ?? 0);
             db.DesempenhosAvancados.Add(new Domain.DesempenhoAvancado
@@ -212,7 +220,7 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                 Passes = I("total_pass"), PassesCertos = I("accurate_pass"), ChancesCriadas = I("key_pass"),
                 BolasLongas = I("total_long_balls"), BolasLongasCertas = I("accurate_long_balls"),
                 Cruzamentos = I("total_cross"), CruzamentosCertos = I("accurate_cross"),
-                Dribles = I("dribble_attempted"), DriblesCertos = I("dribble_won"),
+                Dribles = I("total_contest"), DriblesCertos = I("won_contest"), // na v1: dribble_attempted e dribble_won
                 Desarmes = I("total_tackle"), Interceptacoes = I("interception"), Recuperacoes = I("ball_recovery"), Cortes = I("total_clearance"),
                 DuelosGanhos = I("duel_won"), DuelosPerdidos = I("duel_lost"),
                 Aereos = I("aerial_won") + I("aerial_lost"), AereosGanhos = I("aerial_won"),
@@ -268,10 +276,8 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
             if (doClube.Count == 0) continue;
 
             var times = new Dictionary<int, (string Nome, string? Curto)>();
-            foreach (var ev in await TodasAsPaginas($"/api/events/?league={liga}&date_from={de}&date_to={ate}", chave, ct))
-                foreach (var lado in new[] { "home_team_obj", "away_team_obj" })
-                    if (ev.TryGetProperty(lado, out var t) && t.ValueKind == JsonValueKind.Object && Int(t, "id") is { } id)
-                        times[id] = (Texto(t, "name") ?? "", Texto(t, "short_name"));
+            foreach (var ev in await TodasAsPaginas($"/api/v2/events/?league={liga}&date_from={de}&date_to={ate}", chave, ct))
+                foreach (var (id, nome) in TimesDoEvento(ev)) times[id] = (nome, null);
 
             foreach (var ((clubeId, clube), candidatos) in doClube)
             {
@@ -281,13 +287,13 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                 if (bz.Count != 1) { log.LogInformation("  valor: {Clube} sem par único na Bzzoiro ({N})", clube, bz.Count); continue; }
                 ligados++;
                 var datas = new Dictionary<int, HashSet<DateOnly>>(); // atleta nosso → datas da Bzzoiro (duas diferentes = dúvida, não usa)
-                foreach (var p in await TodasAsPaginas($"/api/players/?team={bz[0]}", chave, ct))
+                foreach (var p in await TodasAsPaginas($"/api/v2/players/?team_id={bz[0]}", chave, ct))
                 {
                     var nosso = LigarNomes.Ligar(Texto(p, "name") ?? "", candidatos) ?? LigarNomes.Ligar(Texto(p, "short_name") ?? "", candidatos);
                     if (nosso is not { } atletaId || await db.Atletas.FindAsync([atletaId], ct) is not { } atleta) continue;
                     if (DateOnly.TryParse(Texto(p, "date_of_birth"), out var nasc) && Confiavel(nasc))
                         (datas.TryGetValue(atletaId, out var s) ? s : datas[atletaId] = []).Add(nasc);
-                    atleta.ValorMercado = Num(p, "market_value") is { } v && v > 0 ? (long)v : null;
+                    atleta.ValorMercado = Num(p, "market_value_eur") is { } v && v > 0 ? (long)v : null;
                     atleta.ContratoAte = DateOnly.TryParse(Texto(p, "contract_until"), out var fim) ? fim : null;
                     atleta.ValorLidoEm = DateTime.UtcNow;
                     atletas++;
@@ -359,6 +365,13 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         return r;
     }
 
+    /// <summary>Os dois times de um evento da v2 (home_team_id/home_team e away_team_id/away_team). Público para os testes.</summary>
+    public static IEnumerable<(int Id, string Nome)> TimesDoEvento(JsonElement ev)
+    {
+        foreach (var lado in new[] { "home", "away" })
+            if (Int(ev, $"{lado}_team_id") is { } id) yield return (id, Texto(ev, $"{lado}_team") ?? "");
+    }
+
     public static bool MesmoClube(string nosso, string nome, string? curto)
     {
         var n = PitchApi.Nome(nosso);
@@ -377,7 +390,9 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         {
             var raiz = await Buscar(proxima, chave, ct);
             if (raiz is null) break;
-            if (raiz.Value.TryGetProperty("results", out var r)) itens.AddRange(r.EnumerateArray().Select(x => x.Clone()));
+            // listas vêm em "results"; o desempenho por jogo da v2 vem em "player_stats"
+            if (raiz.Value.TryGetProperty("results", out var r) || raiz.Value.TryGetProperty("player_stats", out r))
+                itens.AddRange(r.EnumerateArray().Select(x => x.Clone()));
             proxima = Texto(raiz.Value, "next");
         }
         return itens;

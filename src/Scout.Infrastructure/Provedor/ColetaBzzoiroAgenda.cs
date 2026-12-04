@@ -50,12 +50,12 @@ public partial class ColetaBzzoiro
             .SelectMany(x => x).Distinct().Where(nomes.ContainsKey)
             .ToDictionary(id => id, id => (Nome: nomes[id], Curto: (string?)null));
         var ligacao = new Dictionary<int, int?>();
-        int? Clube(JsonElement time)
+        int? Clube(int? idBz, string? nomeBz)
         {
-            if (Int(time, "id") is not { } id) return null;
+            if (idBz is not { } id) return null;
             if (ligacao.TryGetValue(id, out var c)) return c;
-            var nome = Texto(time, "name") ?? "";
-            var curto = Texto(time, "short_name");
+            var nome = nomeBz ?? "";
+            string? curto = null; // a v2 não manda o nome curto no evento
             var iguais = daLiga.Keys.Where(k => MesmoClube(nomes[k], nome, curto)).ToList();
             var par = iguais.Count == 1 ? iguais[0] : MelhorPar(nome, daLiga);
             if (par is null && Apelidos.TryGetValue(PitchApi.Nome(nome), out var nosso))
@@ -69,14 +69,18 @@ public partial class ColetaBzzoiro
         var de = DateTime.UtcNow.AddDays(-diasAtras).ToString("yyyy-MM-dd");
         var ate = DateTime.UtcNow.AddDays(diasFrente).ToString("yyyy-MM-dd");
         foreach (var liga in ligas)
-            foreach (var ev in await TodasAsPaginas($"/api/events/?league={liga}&date_from={de}&date_to={ate}", chave, ct))
+        {
+            // a v2 manda só o id da temporada: o ano vem da temporada atual da liga (outra temporada fica de fora)
+            var anos = await Buscar($"/api/v2/leagues/{liga}/", chave, ct) is { } dados && dados.TryGetProperty("current_season", out var atual)
+                && Int(atual, "id") is { } idAtual && Int(atual, "year") is { } anoAtual
+                ? new Dictionary<int, int> { [idAtual] = anoAtual } : [];
+            foreach (var ev in await TodasAsPaginas($"/api/v2/events/?league={liga}&date_from={de}&date_to={ate}", chave, ct))
             {
-                var jogo = LerJogo(ev);
+                var jogo = LerJogo(ev, anos);
                 // a temporada da Bzzoiro tem o ano em que começa (2026 = "26/27"), como a nossa
                 if (jogo is null || jogo.Temporada is { } t && t != temporada) continue;
-                if (!ev.TryGetProperty("home_team_obj", out var tc) || !ev.TryGetProperty("away_team_obj", out var tf)) continue;
-                var casa = Clube(tc);
-                var fora = Clube(tf);
+                var casa = Clube(Int(ev, "home_team_id"), Texto(ev, "home_team"));
+                var fora = Clube(Int(ev, "away_team_id"), Texto(ev, "away_team"));
                 if (casa is null || fora is null) { semClube++; continue; }
 
                 var partida = ColetaPitch.MesmoConfronto(partidas, casa.Value, fora.Value, jogo.Quando);
@@ -117,6 +121,7 @@ public partial class ColetaBzzoiro
                     remarcadas++;
                 }
             }
+        }
         await db.SaveChangesAsync(ct);
         log.LogInformation("Bzzoiro agenda {Competicao}/{Temporada}: {Criadas} criados, {Placares} placares, {Remarcadas} remarcados, {SemClube} sem clube ligado, {Faltando} que faltam na base (sem criar)",
             competicaoId, temporada, criadas, placares, remarcadas, semClube, faltando);
@@ -132,7 +137,7 @@ public partial class ColetaBzzoiro
     /// Um evento da Bzzoiro no formato da nossa partida: status como o da API-Football (NS, FT, AET, PEN, PST, CANC; em andamento
     /// vira "LIVE"), rodada "Regular Season - N" nas ligas (o mesmo texto do Pro) ou o nome da fase nas copas.
     /// </summary>
-    public static JogoDaAgenda? LerJogo(JsonElement ev)
+    public static JogoDaAgenda? LerJogo(JsonElement ev, IReadOnlyDictionary<int, int>? anoDaTemporada = null)
     {
         if (!DateTime.TryParse(Texto(ev, "event_date"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var quando)) return null;
         var status = (Texto(ev, "status") ?? "").ToLowerInvariant() switch
@@ -146,7 +151,9 @@ public partial class ColetaBzzoiro
         };
         var fase = Texto(ev, "round_name");
         var rodada = !string.IsNullOrWhiteSpace(fase) ? fase : Int(ev, "round_number") is { } n ? $"Regular Season - {n}" : null;
-        int? temporada = ev.TryGetProperty("season", out var s) && s.ValueKind == JsonValueKind.Object ? Int(s, "year") : null;
+        // v1: "season": {"year": 2026}; v2: "season_id", com o ano pela temporada atual da liga (id desconhecido = outra temporada: 0)
+        int? temporada = ev.TryGetProperty("season", out var s) && s.ValueKind == JsonValueKind.Object ? Int(s, "year")
+            : Int(ev, "season_id") is { } sid && anoDaTemporada is { Count: > 0 } ? anoDaTemporada.GetValueOrDefault(sid) : null;
         var encerrado = status is "FT" or "AET" or "PEN";
         return new JogoDaAgenda(quando, status, encerrado ? Int(ev, "home_score") : null, encerrado ? Int(ev, "away_score") : null, rodada, temporada);
     }
