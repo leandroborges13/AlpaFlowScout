@@ -28,6 +28,7 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL}
       SCOUT_ATUALIZAR: ${SCOUT_ATUALIZAR}
       SCOUT_ATUALIZAR_HORA: ${SCOUT_ATUALIZAR_HORA}
+      SCOUT_SEM_PRO: ${SCOUT_SEM_PRO}   # 1 = sem o Pro da API-Football (desligado em 12/2026): PitchAPI e Bzzoiro criam os jogos
       # Pós-jogo automático do canal (vazio = desligado) e o aviso no WhatsApp pela Evolution API
       SCOUT_POSJOGO_TIMES: ${SCOUT_POSJOGO_TIMES}
       PITCHAPI_KEY: ${PITCHAPI_KEY}   # mapa de finalizações e de calor (pitchapi.dev)

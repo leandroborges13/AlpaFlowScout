@@ -496,6 +496,12 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
         Série A, Série B e Paulistão), data de nascimento (regra dos 18) e elenco do time (/teams/{id}/squad dá 404).
         Testar a Bzzoiro (item 11) e o ESPN para isso.
    - Antes de vencer o mês renovado: decidir se 2027 começa só com a PitchAPI ou se renova de novo.
+   - **Decisão do Leandro (04/12/2026): NÃO renovar o Pro.** Comparação de 04/12 (`comparar-pitch 71 2026 20`, jogos de 21 a 29/11):
+     placar igual em 20 de 20; no alvo, escanteios e faltas iguais em 39 de 40 lados; finalizações em 36 de 40; posse em 22 de 40
+     (0,5 ponto); xG com diferença média de 0,1 (maior que os 0,02 de 29/11; Galo x Corinthians 1,33 x 1,08).
+     Feito no alpaflow-casa em 04/12: `trajetorias 250` rodado com o Pro (temporada guardada), SCOUT_SEM_PRO no compose
+     (deploy/docker-compose.yml) e SCOUT_SEM_PRO=1 no .env, container recriado (cópias em *.antes-sem-pro). O APIFOOTBALL_KEY
+     segue no .env até o vencimento (~09/12); depois o Importador falha por liga e segue. Cancelar a assinatura: o Leandro.
 
 ## Cartões de atleta
 
