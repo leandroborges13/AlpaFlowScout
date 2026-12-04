@@ -206,7 +206,7 @@ try
         case "json" when args.Length >= 3 && int.TryParse(args[2], out var idJson):
         {
             // o mesmo JSON que a API devolve, sem login: para gerar cartões fora do site (ex.: para material de divulgação)
-            //   json cartao <atleta> [todos] · json estilo <clube> · json atleta <atleta>
+            //   json cartao <atleta> [todos] · json estilo <clube> · json atleta <atleta> · json time <clube> [competição] [temporada]
             var opcoes = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
             opcoes.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
             object? resultadoJson = args[1] switch
@@ -217,6 +217,11 @@ try
                     .Handle(new Scout.Application.Consultas.ObterEstiloNaLiga(idJson), cts.Token),
                 "atleta" => await sp.GetRequiredService<Scout.Application.IQueryHandler<Scout.Application.Consultas.ObterAtleta, Scout.Application.Consultas.DetalheAtleta?>>()
                     .Handle(new Scout.Application.Consultas.ObterAtleta(idJson), cts.Token),
+                // json time <clube> [competição] [temporada]: a tela do time (elenco com a nota de cada um)
+                "time" => await sp.GetRequiredService<Scout.Application.IQueryHandler<Scout.Application.Consultas.ObterTime, Scout.Application.Consultas.DetalheTime?>>()
+                    .Handle(new Scout.Application.Consultas.ObterTime(idJson,
+                        args.Length >= 4 && int.TryParse(args[3], out var compJ) ? compJ : null,
+                        args.Length >= 5 && int.TryParse(args[4], out var tempJ) ? tempJ : null), cts.Token),
                 _ => null,
             };
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(resultadoJson, opcoes));
