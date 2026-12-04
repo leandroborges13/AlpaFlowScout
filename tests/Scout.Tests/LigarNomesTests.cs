@@ -29,4 +29,13 @@ public class LigarNomesTests
         Assert.Null(LigarNomes.Ligar("Gabriel", Elenco)); // Delfim ou Veneno?
         Assert.Null(LigarNomes.Ligar("Hulk", Elenco));
     }
+
+    [Fact]
+    public void Inicial_diferente_nao_liga_pelo_sobrenome()
+    {
+        (int, string, string?)[] nossos = [(1, "Y. Arce", null)];
+        Assert.Equal(0, LigarNomes.Forca("Kener Arce", "Y. Arce", null));
+        Assert.Equal(1, LigarNomes.Ligar("Yorlin Arce", nossos));
+        Assert.Null(LigarNomes.Ligar("Kener Arce", nossos));
+    }
 }

@@ -34,6 +34,9 @@ public static class LigarNomes
         // "T. Cuello" x "Tomás Cuello"; "Gustavo Scarpa" x "Scarpa"
         if (n[^1] == p[^1] && n[^1].Length >= 3 && (n.Length == 1 || p.Length == 1 || n[0] == p[0] || (n[0].Length == 1 && p[0].StartsWith(n[0]))))
             return 2;
+        // a inicial nossa tem que bater com algum nome de lá: "Y. Arce" não é "Kener Arce" (dois Arce no Técnico Universitario
+        // davam duas datas para o mesmo atleta, e a dúvida o deixava sem data e fora das análises)
+        if (n.Where(t => t.Length == 1).Any(i => !p.Any(t => t.StartsWith(i)))) return 0;
         var c = Tokens(completo).ToHashSet();
         if (nCheios.All(p.Contains) && nCheios.Any(t => t.Length >= 4)) return 1;
         if (p.Length >= 1 && p.All(t => c.Contains(t) || n.Contains(t)) && p.Any(t => t.Length >= 4)) return 1;
