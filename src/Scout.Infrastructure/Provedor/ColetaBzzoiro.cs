@@ -49,6 +49,11 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         foreach (var ((clubeId, clube), candidatos) in semData)
         {
             var bz = times.Where(t => MesmoClube(clube, t.Value.Nome, t.Value.Curto)).Select(t => t.Key).ToList();
+            if (bz.Count != 1 && times.Values.Any(t => t.Curto is null))
+            {
+                await CompletarCurtos(times, chave, ct);
+                bz = times.Where(t => MesmoClube(clube, t.Value.Nome, t.Value.Curto)).Select(t => t.Key).ToList();
+            }
             if (bz.Count != 1) continue;
             ligados++;
             var elenco = await TodasAsPaginas($"/api/v2/players/?team_id={bz[0]}", chave, ct);
@@ -283,6 +288,11 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
             {
                 if (clubes++ >= maxClubes) break;
                 var bz = times.Where(t => MesmoClube(clube, t.Value.Nome, t.Value.Curto)).Select(t => t.Key).ToList();
+                if (bz.Count != 1 && times.Values.Any(t => t.Curto is null))
+                {
+                    await CompletarCurtos(times, chave, ct);
+                    bz = times.Where(t => MesmoClube(clube, t.Value.Nome, t.Value.Curto)).Select(t => t.Key).ToList();
+                }
                 if (bz.Count != 1 && MelhorPar(clube, times) is { } par) bz = [par];
                 if (bz.Count != 1) { log.LogInformation("  valor: {Clube} sem par único na Bzzoiro ({N})", clube, bz.Count); continue; }
                 ligados++;
@@ -363,6 +373,22 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
             r[distintos.First(n => n != achado)] = !lado;
         }
         return r;
+    }
+
+    readonly Dictionary<int, string?> curtos = [];
+
+    /// <summary>Nome curto do time na v2 (/api/v2/teams/{id}/: "Vasco"), que o evento não traz. Uma consulta por time, guardada.</summary>
+    async Task<string?> NomeCurto(int id, string chave, CancellationToken ct)
+    {
+        if (curtos.TryGetValue(id, out var c)) return c;
+        return curtos[id] = await Buscar($"/api/v2/teams/{id}/", chave, ct) is { } t ? Texto(t, "short_name") : null;
+    }
+
+    /// <summary>Completa o nome curto dos times (para ligar o clube quando o nome inteiro não basta).</summary>
+    async Task CompletarCurtos(Dictionary<int, (string Nome, string? Curto)> times, string chave, CancellationToken ct)
+    {
+        foreach (var id in times.Where(t => t.Value.Curto is null).Select(t => t.Key).ToList())
+            times[id] = (times[id].Nome, await NomeCurto(id, chave, ct));
     }
 
     /// <summary>Os dois times de um evento da v2 (home_team_id/home_team e away_team_id/away_team). Público para os testes.</summary>

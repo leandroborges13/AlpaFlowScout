@@ -50,13 +50,15 @@ public partial class ColetaBzzoiro
             .SelectMany(x => x).Distinct().Where(nomes.ContainsKey)
             .ToDictionary(id => id, id => (Nome: nomes[id], Curto: (string?)null));
         var ligacao = new Dictionary<int, int?>();
-        int? Clube(int? idBz, string? nomeBz)
+        async Task<int?> Clube(int? idBz, string? nomeBz)
         {
             if (idBz is not { } id) return null;
             if (ligacao.TryGetValue(id, out var c)) return c;
             var nome = nomeBz ?? "";
-            string? curto = null; // a v2 não manda o nome curto no evento
-            var iguais = daLiga.Keys.Where(k => MesmoClube(nomes[k], nome, curto)).ToList();
+            var iguais = daLiga.Keys.Where(k => MesmoClube(nomes[k], nome, null)).ToList();
+            // a v2 não manda o nome curto no evento: só busca o do time quando o nome inteiro não liga ("Atlético Mineiro")
+            if (iguais.Count != 1 && await NomeCurto(id, chave, ct) is { } curto)
+                iguais = daLiga.Keys.Where(k => MesmoClube(nomes[k], nome, curto)).ToList();
             var par = iguais.Count == 1 ? iguais[0] : MelhorPar(nome, daLiga);
             if (par is null && Apelidos.TryGetValue(PitchApi.Nome(nome), out var nosso))
                 par = daLiga.Keys.Where(k => PitchApi.Nome(nomes[k]) == nosso).Cast<int?>().SingleOrDefault();
@@ -79,8 +81,8 @@ public partial class ColetaBzzoiro
                 var jogo = LerJogo(ev, anos);
                 // a temporada da Bzzoiro tem o ano em que começa (2026 = "26/27"), como a nossa
                 if (jogo is null || jogo.Temporada is { } t && t != temporada) continue;
-                var casa = Clube(Int(ev, "home_team_id"), Texto(ev, "home_team"));
-                var fora = Clube(Int(ev, "away_team_id"), Texto(ev, "away_team"));
+                var casa = await Clube(Int(ev, "home_team_id"), Texto(ev, "home_team"));
+                var fora = await Clube(Int(ev, "away_team_id"), Texto(ev, "away_team"));
                 if (casa is null || fora is null) { semClube++; continue; }
 
                 var partida = ColetaPitch.MesmoConfronto(partidas, casa.Value, fora.Value, jogo.Quando);
