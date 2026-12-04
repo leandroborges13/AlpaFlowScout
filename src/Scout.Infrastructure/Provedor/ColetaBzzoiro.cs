@@ -232,19 +232,23 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         [39] = 1, [140] = 3, [135] = 4, [78] = 5, [61] = 6, [203] = 11, [88] = 10, [144] = 14,
     };
 
-    public record ResultadoValores(int Clubes, int ClubesLigados, int Atletas, int ComValor);
+    public record ResultadoValores(int Clubes, int ClubesLigados, int Atletas, int ComValor, int Nascimentos = 0);
 
     /// <summary>
     /// Valor de mercado e fim de contrato (backlog 23.3, "realidade financeira do futebol brasileiro"): elenco de cada clube das
     /// nossas ligas na Bzzoiro (/api/players/?team=), ligado pelo nome entre os atletas do clube. Relê um clube só depois de 7 dias.
     /// `maxClubes` limita a rodada (a Bzzoiro pede calma: meio segundo entre consultas).
+    /// O mesmo elenco traz a data de nascimento: quem está sem data ganha a da Bzzoiro (só data confiável e única para o atleta),
+    /// porque sem data o atleta fica fora das análises (regra dos 18). Era o caso dos atletas de liga de fora (ex.: Y. Arce, Liga
+    /// Pro), que o <see cref="PreencherNascimentos"/> não alcança: ele só lê clubes das ligas brasileiras e das copas.
+    /// `semData`: relê, mesmo dentro dos 7 dias, os clubes que têm atleta sem data (para completar de uma vez).
     /// </summary>
-    public async Task<ResultadoValores> PreencherValores(int maxClubes, CancellationToken ct)
+    public async Task<ResultadoValores> PreencherValores(int maxClubes, CancellationToken ct, bool semData = false)
     {
         var chave = config["BZZOIRO_KEY"];
         if (string.IsNullOrWhiteSpace(chave)) return new(0, 0, 0, 0);
         var limite = DateTime.UtcNow.AddDays(-7);
-        int clubes = 0, ligados = 0, atletas = 0, comValor = 0;
+        int clubes = 0, ligados = 0, atletas = 0, comValor = 0, nascimentos = 0;
         var de = DateTime.UtcNow.AddDays(-120).ToString("yyyy-MM-dd");
         var ate = DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-dd");
 
@@ -256,10 +260,10 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
             // Clubes com algum atleta sem valor lido nos últimos 7 dias
             var doClube = (await db.Estatisticas.AsNoTracking()
                     .Where(e => e.CompeticaoId == nossa && e.Temporada == temporada && e.Minutos > 0)
-                    .Select(e => new { e.ClubeId, Clube = e.Clube.Nome, e.AtletaId, e.Atleta.Nome, e.Atleta.NomeCompleto, e.Atleta.ValorLidoEm })
+                    .Select(e => new { e.ClubeId, Clube = e.Clube.Nome, e.AtletaId, e.Atleta.Nome, e.Atleta.NomeCompleto, e.Atleta.ValorLidoEm, e.Atleta.Nascimento })
                     .ToListAsync(ct))
                 .GroupBy(x => (x.ClubeId, x.Clube))
-                .Where(g => g.Any(x => x.ValorLidoEm is null || x.ValorLidoEm < limite))
+                .Where(g => semData ? g.Any(x => x.Nascimento is null) : g.Any(x => x.ValorLidoEm is null || x.ValorLidoEm < limite))
                 .ToDictionary(g => g.Key, g => g.Select(x => (x.AtletaId, x.Nome, x.NomeCompleto)).Distinct().ToList());
             if (doClube.Count == 0) continue;
 
@@ -276,21 +280,33 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                 if (bz.Count != 1 && MelhorPar(clube, times) is { } par) bz = [par];
                 if (bz.Count != 1) { log.LogInformation("  valor: {Clube} sem par único na Bzzoiro ({N})", clube, bz.Count); continue; }
                 ligados++;
+                var datas = new Dictionary<int, HashSet<DateOnly>>(); // atleta nosso → datas da Bzzoiro (duas diferentes = dúvida, não usa)
                 foreach (var p in await TodasAsPaginas($"/api/players/?team={bz[0]}", chave, ct))
                 {
                     var nosso = LigarNomes.Ligar(Texto(p, "name") ?? "", candidatos) ?? LigarNomes.Ligar(Texto(p, "short_name") ?? "", candidatos);
                     if (nosso is not { } atletaId || await db.Atletas.FindAsync([atletaId], ct) is not { } atleta) continue;
+                    if (DateOnly.TryParse(Texto(p, "date_of_birth"), out var nasc) && Confiavel(nasc))
+                        (datas.TryGetValue(atletaId, out var s) ? s : datas[atletaId] = []).Add(nasc);
                     atleta.ValorMercado = Num(p, "market_value") is { } v && v > 0 ? (long)v : null;
                     atleta.ContratoAte = DateOnly.TryParse(Texto(p, "contract_until"), out var fim) ? fim : null;
                     atleta.ValorLidoEm = DateTime.UtcNow;
                     atletas++;
                     if (atleta.ValorMercado is not null) comValor++;
                 }
+                foreach (var (atletaId, conjunto) in datas)
+                {
+                    if (conjunto.Count != 1 || await db.Atletas.FindAsync([atletaId], ct) is not { Nascimento: null } atleta) continue;
+                    atleta.Nascimento = conjunto.First();
+                    atleta.FonteNascimento = Fonte;
+                    nascimentos++;
+                    log.LogInformation("  nascimento de {Atleta} ({Clube}): {Data:dd/MM/yyyy} pela Bzzoiro", atleta.Nome, clube, atleta.Nascimento);
+                }
                 await db.SaveChangesAsync(ct);
             }
         }
-        log.LogInformation("Bzzoiro valores: {ComValor} de {Atletas} atletas com valor ({Ligados}/{Clubes} clubes ligados)", comValor, atletas, ligados, clubes);
-        return new(clubes, ligados, atletas, comValor);
+        log.LogInformation("Bzzoiro valores: {ComValor} de {Atletas} atletas com valor ({Ligados}/{Clubes} clubes ligados), {Nascimentos} datas de nascimento completadas",
+            comValor, atletas, ligados, clubes, nascimentos);
+        return new(clubes, ligados, atletas, comValor, nascimentos);
     }
 
     static readonly HashSet<string> Genericas =

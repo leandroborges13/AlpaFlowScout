@@ -192,8 +192,10 @@ try
 
         case "valores-bzzoiro":
             await sp.GetRequiredService<ScoutDbContext>().Database.MigrateAsync(cts.Token);
-            var rv = await sp.GetRequiredService<ColetaBzzoiro>().PreencherValores(args.Length >= 2 && int.TryParse(args[1], out var maxV) ? maxV : 1000, cts.Token);
-            Console.WriteLine($"Bzzoiro: {rv.ComValor} de {rv.Atletas} atletas com valor de mercado; {rv.ClubesLigados}/{rv.Clubes} clubes ligados");
+            // valores-bzzoiro [max] [sem-data]: "sem-data" relê os clubes com atleta sem data de nascimento, mesmo lidos há menos de 7 dias
+            var rv = await sp.GetRequiredService<ColetaBzzoiro>().PreencherValores(args.Length >= 2 && int.TryParse(args[1], out var maxV) ? maxV : 1000, cts.Token,
+                semData: args.Contains("sem-data"));
+            Console.WriteLine($"Bzzoiro: {rv.ComValor} de {rv.Atletas} atletas com valor de mercado; {rv.ClubesLigados}/{rv.Clubes} clubes ligados; {rv.Nascimentos} datas de nascimento completadas");
             break;
 
         case "copas-bzzoiro" when args.Length >= 2 && int.TryParse(args[1], out var temporadaC):

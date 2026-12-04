@@ -368,7 +368,11 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       90 min). Atleta de liga de fora ganha o 2º polígono, azul tracejado: cada percentil levado para a régua da Série A como na
       nota (percentil → desvio + deslocamento da liga → percentil; `PercentilSerieA` no cartão, `ReguaSerieA` com a força).
       Falta: a nota jogo a jogo (hoje só existe dentro da análise de cada partida), esconder % com poucas tentativas e o radar
-      no cartão de vídeo. Achado no teste: o cartão do Y. Arce (Liga Pro 2026, 2.763 min) vem nulo, mesmo com a liga no banco.
+      no cartão de vídeo. Achado no teste: o cartão do Y. Arce (Liga Pro 2026, 2.763 min) vinha nulo.
+      Causa: sem data de nascimento, o motor deixa o atleta de fora (regra dos 18, de propósito). Eram 164 atletas com 450+ min em
+      2026, quase todos de liga de fora: o PreencherNascimentos só lê clubes das ligas brasileiras e das copas. CORRIGIDO em 04/12:
+      a coleta de valores (que já lê o elenco dos clubes de fora na Bzzoiro) completa a data quando falta; `valores-bzzoiro 1000 sem-data`
+      relê os clubes com atleta sem data.
     - **Telas (ordem sugerida):**
       1. Painel do atleta com radar de percentis por função (contra a liga dele e na régua da Série A), barras de percentil por
          grupo (finalização, criação, defesa, posse) e linha do tempo da nota por jogo.
