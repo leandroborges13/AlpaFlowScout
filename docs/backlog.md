@@ -153,6 +153,8 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       saída, empréstimo ou lesão). Sem jogo registrado (liga sem escalação), fica. Aplicado na prancheta (some), no elenco do time
       e no chat (lista à parte ForaDoElenco, só na temporada atual) e na busca (campo Situacao; SoElencoAtual tira).
       Conferido no banco em 24/11: Hulk (Fluminense), J. Alonso (Atlanta United) e I. Román (fora desde 31/05) saem; os outros 30 ficam.
+      **Principais da tela do time FEITO em 04/12/2026:** a lista "principais" (ObterTime) ainda trazia o Hulk com nota 84 e a linha
+      somada de Galo e Fluminense; agora, na temporada mais recente, passa pelo mesmo ElencoAtual (vínculo pelo clube da tela).
       O card do atleta mostra a Situacao em cor de aviso. **Confirmação pela transferência FEITA em 26/11** (ElencoAtual.
       ConfirmarPelaTransferencia): o "fora dos jogos" vira "emprestado ao X"/"transferido para o X" pelas transferências da API-Football
       já guardadas no banco (sem gastar consulta), ou "sem transferência registrada: lesão ou fora dos planos".

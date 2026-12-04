@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Scout.Application.Analise;
 using Scout.Domain;
 
@@ -146,12 +147,20 @@ public class ObterTimeHandler(IScoutDb db, AnaliseDeTimes analise, MotorDeAnalis
             t.AtletasUsados, rodizio,
             "Idade média e minutos para atletas até 23 anos pesados pelos minutos jogados. O rodízio compara quanto os 11 atletas mais usados concentram os minutos, em relação aos outros times.");
 
-        var principais = (await motor.Analisar(t.CompeticaoId, t.Temporada, ct))?.Linhas
+        var doTime = (await motor.Analisar(t.CompeticaoId, t.Temporada, ct))?.Linhas
             .Where(l => l.ClubeIds.Contains(t.ClubeId))
             .OrderByDescending(l => l.Minutos)
-            .Take(8)
-            .Select(l => Resumir.De(l))
             .ToList() ?? [];
+        // Na temporada atual, só quem continua no clube (ElencoAtual, como no elenco e na prancheta): sem isso o Hulk, que foi
+        // para o Fluminense, aparecia entre os principais do Galo com a linha somada dos dois clubes. O vínculo é pelo clube da
+        // tela (com os clubes todos da linha, o clube novo contaria como "o clube" e ele nunca sairia).
+        if (doTime.Count > 0 && t.Temporada >= await db.Partidas.AsNoTracking().MaxAsync(p => p.Temporada, ct))
+        {
+            var candidatos = doTime.Take(16).ToList();
+            var vinculos = await ElencoAtual.Avaliar(db, candidatos.Select(l => l.AtletaId).Distinct().ToDictionary(id => id, _ => new[] { t.ClubeId }), ct);
+            doTime = candidatos.Where(l => vinculos.GetValueOrDefault(l.AtletaId) is not { NoElenco: false }).ToList();
+        }
+        var principais = doTime.Take(8).Select(l => Resumir.De(l)).ToList();
 
         var observacoes = new List<string>();
         if (t.JogosComEstatistica < CatalogoTimes.JogosMinimosComEstatistica)
