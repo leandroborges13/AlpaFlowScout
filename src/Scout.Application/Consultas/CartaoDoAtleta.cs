@@ -7,27 +7,58 @@ namespace Scout.Application.Consultas;
 // ---------- Cartão do atleta para vídeo (por 90 min, percentil e ranking no setor) ----------
 
 /// <summary>Um número do cartão: valor (por 90 min ou %), percentil no setor (0–100, já invertido quando menos é melhor) e a
-/// posição no ranking do setor ("3º de 41"), contando só quem tem o número.</summary>
-public record ItemDoCartao(string Chave, string Nome, double? Valor, bool Porcentagem, double? Percentil, int? Posicao, int Total);
+/// posição no ranking do setor ("3º de 41"), contando só quem tem o número.
+/// `PercentilSerieA`: o mesmo percentil levado para a régua da Série A pela força da liga (só para atleta de liga de fora).</summary>
+public record ItemDoCartao(string Chave, string Nome, double? Valor, bool Porcentagem, double? Percentil, int? Posicao, int Total,
+    double? PercentilSerieA = null);
+
+/// <summary>Régua da Série A do cartão: a liga do atleta, o deslocamento dela (desvios-padrão; negativo = mais fraca) e se a
+/// força é estimativa (poucos jogos diretos contra clubes da Série A).</summary>
+public record ReguaSerieA(string Liga, double Deslocamento, bool Estimativa);
 
 public record BlocoDoCartao(string Nome, IReadOnlyList<ItemDoCartao> Itens);
 
 /// <summary>`Comparados`: atletas do mesmo setor na competição com 450+ min (a régua do percentil e do ranking).</summary>
 public record CartaoDoAtleta(ResumoAtleta Resumo, string Competicao, string Comparacao, int Comparados, double? Nota, int? PosicaoNaNota,
-    IReadOnlyList<BlocoDoCartao> Blocos, IReadOnlyList<string>? OutrasCompeticoes = null);
+    IReadOnlyList<BlocoDoCartao> Blocos, IReadOnlyList<string>? OutrasCompeticoes = null, ReguaSerieA? Regua = null);
 
 /// <summary>`TodosDeLinha`: compara com todos os jogadores de linha da liga, e não só com o setor (bom para quem joga entre
 /// setores, como o meia que o provedor marca e joga de ponta). Os blocos continuam os do setor dele.</summary>
 public record ObterCartaoDoAtleta(int AtletaId, int? Temporada = null, bool TodosDeLinha = false) : IQuery<CartaoDoAtleta?>;
 
-public class ObterCartaoDoAtletaHandler(IScoutDb db, MotorDeAnalise motor) : IQueryHandler<ObterCartaoDoAtleta, CartaoDoAtleta?>
+public class ObterCartaoDoAtletaHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasLigas forcas) : IQueryHandler<ObterCartaoDoAtleta, CartaoDoAtleta?>
 {
     public async Task<CartaoDoAtleta?> Handle(ObterCartaoDoAtleta q, CancellationToken ct)
+    {
+        var (c, competicaoId) = await Montar(q, ct);
+        if (c is null) return null;
+        // Atleta de liga de fora: cada percentil também na régua da Série A (radar do painel, item 26)
+        var deFora = await db.Competicoes.AsNoTracking()
+            .AnyAsync(x => x.Id == competicaoId && x.Pais != "Brazil" && x.Pais != "" && x.Tipo != Competicao.TipoCopa, ct);
+        if (!deFora || !(await forcas.Obter(ct)).TryGetValue(competicaoId, out var f)) return c;
+        return NaRegua(c, new ReguaSerieA(f.Competicao, f.Deslocamento, f.Estimativa));
+    }
+
+    /// <summary>Leva os percentis do cartão para a régua da Série A. Público para os testes.</summary>
+    public static CartaoDoAtleta NaRegua(CartaoDoAtleta c, ReguaSerieA regua) => c with
+    {
+        Regua = regua,
+        Blocos = c.Blocos.Select(b => b with { Itens = b.Itens.Select(i => i with { PercentilSerieA = PercentilNaRegua(i.Percentil, regua.Deslocamento) }).ToList() }).ToList(),
+    };
+
+    /// <summary>
+    /// Percentil na régua da Série A, como na nota (<see cref="NotaNaReferencia"/>): a posição na liga dele vira desvio-padrão, soma-se
+    /// o deslocamento da liga e volta a percentil. Limita em 0,5 e 99,5 para o extremo não virar infinito.
+    /// </summary>
+    public static double? PercentilNaRegua(double? percentil, double deslocamento) =>
+        percentil is { } p ? Math.Round(100 * Normal.Cdf(Normal.InvCdf(Math.Clamp(p, 0.5, 99.5) / 100) + deslocamento)) : null;
+
+    async Task<(CartaoDoAtleta? Cartao, int CompeticaoId)> Montar(ObterCartaoDoAtleta q, CancellationToken ct)
     {
         var linhas = await BuscarPorPerfilHandler.CarregarLinhas(db, motor, q.Temporada, null, ct, incluirExterior: true);
         // Se jogou mais de uma liga na temporada, fica a de mais minutos (como no painel do atleta)
         var l = linhas.Where(x => x.AtletaId == q.AtletaId).OrderByDescending(x => x.Minutos).FirstOrDefault();
-        if (l is null) return null;
+        if (l is null) return (null, 0);
         var setor = linhas.Where(x => x.CompeticaoId == l.CompeticaoId && x.Temporada == l.Temporada
             && (q.TodosDeLinha ? x.Setor != Setor.Goleiro && l.Setor != Setor.Goleiro : x.Setor == l.Setor)).ToList();
         // O cartão compara só a liga; o que ele fez nas outras competições da temporada (gol de copa, por exemplo) vai numa linha à parte
@@ -52,9 +83,9 @@ public class ObterCartaoDoAtletaHandler(IScoutDb db, MotorDeAnalise motor) : IQu
                                g.Sum(x => x.ChancesCriadas), g.Sum(x => x.Recuperacoes), g.Sum(x => x.PassesTercoFinal),
                                g.Sum(x => x.AereosGanhos), g.Sum(x => x.Cortes))).ToListAsync(ct);
         var avancado = BlocoAvancado(l.Setor, somas.Where(s => idsDoSetor.Contains(s.AtletaId)).ToList(), l.AtletaId);
-        if (avancado is null) return cartao;
+        if (avancado is null) return (cartao, l.CompeticaoId);
         // com o bloco avançado, a disciplina sai (o cartão tem altura fixa e o avançado diz mais)
-        return cartao with { Blocos = [.. cartao.Blocos.Where(b => b.Nome != "Disciplina"), avancado] };
+        return (cartao with { Blocos = [.. cartao.Blocos.Where(b => b.Nome != "Disciplina"), avancado] }, l.CompeticaoId);
     }
 
     /// <summary>Soma das métricas avançadas (PitchAPI) de um atleta numa liga e temporada.</summary>

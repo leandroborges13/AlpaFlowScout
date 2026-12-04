@@ -704,10 +704,10 @@ function itensDoRaioX(c: CartaoDoAtleta) {
 }
 
 /** Média dos percentis de cada atributo (0 a 100). Público para a página de teste. */
-export function atributosDoRaioX(c: CartaoDoAtleta) {
+export function atributosDoRaioX(c: CartaoDoAtleta, campo: 'percentil' | 'percentilSerieA' = 'percentil') {
   const itens = itensDoRaioX(c)
   return (c.resumo.setor === 'Goleiro' ? ATRIBUTOS_GOLEIRO : ATRIBUTOS).map((a) => {
-    const ps = itens.filter((i) => a.chaves.includes(i.chave) && i.percentil != null).map((i) => i.percentil!)
+    const ps = itens.filter((i) => a.chaves.includes(i.chave) && i[campo] != null).map((i) => i[campo]!)
     return { ...a, valor: ps.length ? Math.round(ps.reduce((s, p) => s + p, 0) / ps.length) : null }
   }).filter((a): a is typeof a & { valor: number } => a.valor != null)
 }

@@ -91,4 +91,24 @@ public class CartaoDoAtletaTests
         Assert.Equal(1, gols.Posicao);
         Assert.Equal(100, gols.Percentil);
     }
+
+    [Fact]
+    public void Regua_da_Serie_A_baixa_o_percentil_de_liga_mais_fraca_e_mantem_a_ordem()
+    {
+        // liga meio desvio abaixo da Série A: o mediano dela vira ~31 na régua; sem deslocamento, nada muda
+        Assert.Equal(31, ObterCartaoDoAtletaHandler.PercentilNaRegua(50, -0.5));
+        Assert.Equal(50, ObterCartaoDoAtletaHandler.PercentilNaRegua(50, 0));
+        Assert.Null(ObterCartaoDoAtletaHandler.PercentilNaRegua(null, -0.5));
+        // o extremo não vira 0 nem 100 por causa do infinito da normal
+        Assert.InRange(ObterCartaoDoAtletaHandler.PercentilNaRegua(100, -0.5)!.Value, 90, 99);
+        Assert.True(ObterCartaoDoAtletaHandler.PercentilNaRegua(80, -0.5) < ObterCartaoDoAtletaHandler.PercentilNaRegua(90, -0.5));
+
+        var setor = new List<LinhaAnalise> { Atacante(1, 8, 10), Atacante(2, 4, 30), Atacante(3, 6, 20), Atacante(4, 6, 5) };
+        MotorDeAnalise.CalcularPercentis(setor);
+        var c = ObterCartaoDoAtletaHandler.NaRegua(ObterCartaoDoAtletaHandler.Montar(setor[0], setor), new ReguaSerieA("Liga Teste", -0.5, false));
+        var gols = c.Blocos.SelectMany(b => b.Itens).Single(i => i.Chave == "gols90");
+        Assert.Equal(100, gols.Percentil);
+        Assert.True(gols.PercentilSerieA < 100);
+        Assert.Equal("Liga Teste", c.Regua!.Liga);
+    }
 }

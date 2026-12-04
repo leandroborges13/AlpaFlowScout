@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { api, type DetalheAtleta, type JogoNaLinhaDoTempo, type Parecidos, type ResumoAtleta, type ResumoTime, type TimesParaAtleta } from './api'
+import { api, type CartaoDoAtleta, type DetalheAtleta, type JogoNaLinhaDoTempo, type Parecidos, type ResumoAtleta, type ResumoTime, type TimesParaAtleta } from './api'
 import { BarraDeEstilo, CampoDePosicoes } from './Campo'
 import { CartaoAtleta, Medidor, Retrato, euros } from './Componentes'
 import { GaleriaVideo } from './GaleriaVideo'
 import { CartaoTime } from './PainelTime'
 import { cartaoDoAtleta, cartaoLadoALado, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
+import { PerfilDePercentis } from './Radar'
 
 type Props = {
   atleta: ResumoAtleta
@@ -22,6 +23,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
   const [erro, setErro] = useState<string | null>(null)
   const [galeria, setGaleria] = useState<Cartao[] | null>(null)
   const [gerando, setGerando] = useState(false)
+  const [cartao, setCartao] = useState<CartaoDoAtleta | null>(null)
 
   // todos: compara com todos os jogadores de linha da liga (para quem joga entre setores), e não só com o setor
   async function paraVideo(todos = false) {
@@ -59,8 +61,9 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
   }
 
   useEffect(() => {
-    setDetalhe(null); setResumoIa(null); setParecidos(null); setEncaixes(null); setErro(null)
+    setDetalhe(null); setResumoIa(null); setParecidos(null); setEncaixes(null); setErro(null); setCartao(null)
     api.atleta(atleta.id, atleta.temporada).then(setDetalhe).catch((e) => setErro(e.message))
+    api.cartaoDoAtleta(atleta.id, atleta.temporada).then(setCartao).catch(() => setCartao(null))
     api.resumoIa(atleta.id, atleta.temporada).then((r) => setResumoIa(r.texto)).catch(() => setResumoIa(''))
   }, [atleta])
 
@@ -161,6 +164,8 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
             <section>
               <h3>Perfil de atributos</h3>
               <p className="legenda">Percentil entre atletas do mesmo setor na competição. A linha marca 50, o atleta mediano.</p>
+              {cartao && <PerfilDePercentis cartao={cartao} />}
+              {cartao && <h4 className="sub-perfil">Destaques do motor</h4>}
               <div className="grade2">
                 {atributos.map((d) => <Medidor key={d.nome} nome={d.nome} valor={d.percentil} mediana />)}
               </div>

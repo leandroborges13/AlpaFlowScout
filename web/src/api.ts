@@ -70,11 +70,14 @@ export type ComentarioDoJogo = { partida: ResumoPartida; time: string; pontos: {
 /** O que o atleta fez por um clube numa temporada (liga + copas). */
 export type NumerosNaTemporada = { temporada: number; jogos: number; minutos: number; gols: number; assistencias: number }
 
-export type ItemDoCartao = { chave: string; nome: string; valor: number | null; porcentagem: boolean; percentil: number | null; posicao: number | null; total: number }
+/** `percentilSerieA`: o percentil levado para a régua da Série A pela força da liga (só atleta de liga de fora). */
+export type ItemDoCartao = { chave: string; nome: string; valor: number | null; porcentagem: boolean; percentil: number | null; posicao: number | null; total: number; percentilSerieA?: number | null }
 export type CartaoDoAtleta = {
   resumo: ResumoAtleta; competicao: string; comparacao: string; comparados: number; nota: number | null; posicaoNaNota: number | null
   blocos: { nome: string; itens: ItemDoCartao[] }[]
   outrasCompeticoes?: string[] | null
+  /** Liga de fora: a força dela na régua da Série A (deslocamento em desvios; negativo = mais fraca) */
+  regua?: { liga: string; deslocamento: number; estimativa: boolean } | null
 }
 
 /** Uma linha do "lado a lado": número de cada um (por 90 min ou %), percentil no setor da liga dele e quem vence ("a", "b" ou null). */

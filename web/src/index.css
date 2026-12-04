@@ -488,3 +488,33 @@ body:has(.pj) { background: #0a0a0a; }
 .estilo-liga .linhas .pos { opacity: .8; }
 .estilo-liga .linhas small { opacity: .6; text-align: right; }
 .estilo-liga .linhas em { grid-column: 2 / -1; font-style: normal; font-size: 13px; color: #f5c400; }
+
+/* Item 26: radar de percentis e barras por grupo no painel do atleta (liga dele em verde, régua da Série A em azul) */
+:root { --regua: #2f6fdb; }
+@media (prefers-color-scheme: dark) { :root { --regua: #6ea2ff; } }
+.perfil-percentis { display: grid; grid-template-columns: minmax(280px, 400px) minmax(0, 1fr); gap: 18px 28px; align-items: start; margin-bottom: 14px; }
+@media (max-width: 760px) { .perfil-percentis { grid-template-columns: 1fr; } }
+.perfil-radar { display: grid; gap: 8px; justify-items: center; }
+.radar { width: 100%; max-width: 420px; height: auto; overflow: visible; }
+.radar .anel { fill: none; stroke: var(--line); stroke-width: 1; }
+.radar .anel.mediana { stroke: var(--ink-2); stroke-opacity: 0.45; stroke-dasharray: 3 3; }
+.radar .raio { stroke: var(--line); stroke-width: 1; }
+.radar .area { stroke-width: 2; stroke-linejoin: round; }
+.radar .area.liga { fill: var(--meter); fill-opacity: 0.22; stroke: var(--meter); }
+.radar .area.regua { fill: var(--regua); fill-opacity: 0.14; stroke: var(--regua); stroke-dasharray: 5 3; }
+.radar .rotulo { font-size: 13px; fill: var(--ink-2); }
+.radar .valor-liga { font-weight: 700; fill: var(--ink); }
+.radar .valor-regua { font-weight: 700; fill: var(--regua); }
+.legenda-radar { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.legenda-radar .chave { display: inline-block; width: 12px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legenda-radar .chave.liga { background: var(--meter); }
+.legenda-radar .chave.regua { background: var(--regua); }
+.grupos-percentil { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 22px; }
+.grupo-percentil { display: grid; gap: 8px; align-content: start; }
+.grupo-percentil h4, .sub-perfil { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+.sub-perfil { margin: 6px 0 8px; }
+.percentil-item span small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.percentil-item { grid-template-columns: minmax(0, 1fr) auto; }
+.percentil-item .valor-regua { color: var(--regua); font-weight: 600; }
+.percentil-item .trilho { overflow: visible; }
+.medidor .marca-regua { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; background: var(--regua); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--surface); }
