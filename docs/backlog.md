@@ -372,7 +372,9 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       Causa: sem data de nascimento, o motor deixa o atleta de fora (regra dos 18, de propósito). Eram 164 atletas com 450+ min em
       2026, quase todos de liga de fora: o PreencherNascimentos só lê clubes das ligas brasileiras e das copas. CORRIGIDO em 04/12:
       a coleta de valores (que já lê o elenco dos clubes de fora na Bzzoiro) completa a data quando falta; `valores-bzzoiro 1000 sem-data`
-      relê os clubes com atleta sem data.
+      relê os clubes com atleta sem data. Rodado em 04/12: 376 datas completadas, os sem data com 450+ min em 2026 caíram de 164
+      para 70 (a Bzzoiro não tem a data ou o nome é ambíguo). O Arce entrou: nota 53, régua da Liga Pro -0,12 desvio. A ligação de
+      nomes passou a exigir a inicial (o "Kener Arce" ligava com o nosso "Y. Arce" e o conflito apagava a data).
       **A Bzzoiro aposentou a API v1 (410 Gone, visto em 04/12/2026):** tudo migrado para /api/v2/ no mesmo dia (agenda, copas,
       buracos da PitchAPI, nascimentos e valores). Mudanças: times do evento por `home_team_id`/`home_team`; temporada por
       `season_id` (o ano vem de /api/v2/leagues/{id}/ → current_season); elenco por `team_id`; `market_value_eur`; desempenho por jogo
