@@ -380,6 +380,22 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
     - **Quando:** desenhar e prototipar no ritmo do canal; investir pesado na interface aberta só quando a lista de espera tiver
       algumas dezenas de pessoas.
 
+27. **Histórico 2022 a 2024 pela cota grátis da API-Football** — combinado em 04/12/2026, depois de desligar o Pro
+    - **Por quê:** o banco só tem 2025 e 2026 (~12,5 mil jogos). O plano grátis (100 consultas/dia) libera exatamente 2022 a
+      2024, então a chave grátis ainda serve para história, não para o dia a dia.
+    - **Para quê, em ordem:**
+      1. **Régua de transferências:** como rendeu na Série A quem veio de cada liga (Colômbia, Equador, Argentina, Portugal...).
+         Com cinco anos a amostra de quem mudou de liga cresce; serve para a nota de mercado (item 23/24, a "régua da Série A")
+         e para análises como a do Cassierra e do Minda.
+      2. **Comparações para os vídeos:** "pior ataque desde 2022", Galo de 2026 x 2023/2024, melhor turno em cinco anos, sem
+         depender de levantamento de site.
+      3. **Calibrar o palpite:** testar o modelo em mais temporadas (as porcentagens acertam?).
+    - **Como:** fila diária no alpaflow-casa (`coleta-fila.sh`) que para na cota de 100. Primeiro a Série A dos três anos
+      (jogos + estatística dos atletas), depois as ligas de fora usadas no mercado. Conferir se o `importar` aceita a chave
+      grátis com SCOUT_SEM_PRO=1 sem criar jogo duplicado (o id do Pro é positivo; o que a PitchAPI/Bzzoiro cria é negativo,
+      mas em 2022 a 2024 só o Pro tem os jogos). Conta grátis: o Leandro cria (ou reaproveita a do Pro, que cai para o grátis).
+    - **Sem pressa:** entressafra (dezembro e janeiro).
+
 ## Mapa de calor e finalizações no campo (levantamento de 03/11/2026)
 
 FEITO em 03/11/2026 com a PitchAPI (Série A 2023-2026 confirmada): 4º cartão do "Para vídeo" e contagens de finalização no roteiro.
