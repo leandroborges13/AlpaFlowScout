@@ -367,8 +367,14 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       atributos do raio-x (média dos percentis no setor) e barras de percentil por grupo (os blocos do cartão, com o número por
       90 min). Atleta de liga de fora ganha o 2º polígono, azul tracejado: cada percentil levado para a régua da Série A como na
       nota (percentil → desvio + deslocamento da liga → percentil; `PercentilSerieA` no cartão, `ReguaSerieA` com a força).
-      Falta: a nota jogo a jogo (hoje só existe dentro da análise de cada partida), esconder % com poucas tentativas e o radar
-      no cartão de vídeo. Achado no teste: o cartão do Y. Arce (Liga Pro 2026, 2.763 min) vinha nulo.
+      **O que faltava, FEITO em 06/12/2026:**
+      - nota jogo a jogo (ObterNotasPorJogo, GET /api/atletas/{id}/notas-por-jogo): botão "📈 Ver a nota jogo a jogo" no Perfil de
+        atributos, sob demanda porque analisa cada partida (últimos 20 jogos na competição de mais minutos; titular pela escalação
+        ou com minutos na PitchAPI). Gráfico de barras com a linha de 50 e a média; contorno = jogo com gol ou assistência.
+      - % com poucas tentativas: finalização, drible e duelo já tinham piso (10, 10 e 20); a precisão de passe ganhou piso de 50
+        passes na temporada (MotorDeAnalise.MinimoPassesPrecisao; 54 de 9.911 atletas com 450+ min perderam o número).
+      - radar no cartão de vídeo: cartão "Radar" (cartaoRadar) sai junto com o Raio-X, com o polígono da régua da Série A em azul
+        tracejado para atleta de fora. Achado no teste: o cartão do Y. Arce (Liga Pro 2026, 2.763 min) vinha nulo.
       Causa: sem data de nascimento, o motor deixa o atleta de fora (regra dos 18, de propósito). Eram 164 atletas com 450+ min em
       2026, quase todos de liga de fora: o PreencherNascimentos só lê clubes das ligas brasileiras e das copas. CORRIGIDO em 04/12:
       a coleta de valores (que já lê o elenco dos clubes de fora na Bzzoiro) completa a data quando falta; `valores-bzzoiro 1000 sem-data`
@@ -413,6 +419,11 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       grátis com SCOUT_SEM_PRO=1 sem criar jogo duplicado (o id do Pro é positivo; o que a PitchAPI/Bzzoiro cria é negativo,
       mas em 2022 a 2024 só o Pro tem os jogos). Conta grátis: o Leandro cria (ou reaproveita a do Pro, que cai para o grátis).
     - **Sem pressa:** entressafra (dezembro e janeiro).
+    - **Adiantado em 06/12/2026 com o Pro ainda ativo (vence 09/12, 7.500 consultas/dia):** fila no alpaflow-casa com a Série A
+      2022 a 2024 completa (com escalações), placares de Libertadores e Sul-Americana 2022 a 2024 e Argentina, Colômbia e Equador
+      2023 e 2024 sem escalações. Seguro para o resto do Scout: a régua das ligas usa só as 2 últimas temporadas de copa e o
+      elenco atual, a temporada mais recente. A cota grátis fica para o que faltar depois (outras ligas de fora).
+      Antes, no mesmo dia: `trajetorias 250` rodado de novo (268 de 269 com números).
 
 ## Mapa de calor e finalizações no campo (levantamento de 03/11/2026)
 

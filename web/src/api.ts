@@ -36,6 +36,9 @@ export type ResumoAtleta = {
   experienciaNoEsquema?: string | null
 }
 
+export type NotaNoJogo = { partidaId: number; data: string; adversario: string; emCasa: boolean; placar: string; minutos: number; nota: number | null; gols: number; assistencias: number }
+export type NotasDoAtleta = { atletaId: number; competicao: string; temporada: number; media: number | null; jogos: NotaNoJogo[] }
+
 export type JogoNaLinhaDoTempo = {
   data: string
   rodada?: string | null
@@ -187,6 +190,8 @@ export const api = {
   atleta: (id: number, temporada: number) => pedir<DetalheAtleta>(`/api/atletas/${id}?temporada=${temporada}`),
   /** `todos`: compara com todos os jogadores de linha da liga, e não só com o setor. */
   cartaoDoAtleta: (id: number, temporada: number, todos = false) => pedir<CartaoDoAtleta>(`/api/atletas/${id}/cartao?temporada=${temporada}${todos ? '&todos=true' : ''}`),
+  /** Nota jogo a jogo (item 26): analisa cada partida no servidor, então só sob demanda. */
+  notasPorJogo: (id: number, temporada: number) => pedir<NotasDoAtleta>(`/api/atletas/${id}/notas-por-jogo?temporada=${temporada}`),
   parecidos: (id: number, temporada: number) => pedir<Parecidos>(`/api/atletas/${id}/parecidos?temporada=${temporada}`),
   ladoALado: (id: number, outro: number) => pedir<LadoALado>(`/api/atletas/${id}/lado-a-lado/${outro}`),
   procurarAtleta: (nome: string) => pedir<{ id: number; nome: string; onde?: string | null }[]>(`/api/atletas/procurar?nome=${encodeURIComponent(nome)}`),

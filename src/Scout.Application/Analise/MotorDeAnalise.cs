@@ -72,6 +72,8 @@ public record AnaliseTemporada(int CompeticaoId, string Competicao, int Temporad
 public class MotorDeAnalise(IScoutDb db, IMemoryCache cache)
 {
     public const int MinutosMinimos = 450;
+    /// <summary>Passes mínimos na temporada para a precisão de passe valer (os outros percentuais já têm piso no Catalogo).</summary>
+    public const int MinimoPassesPrecisao = 50;
 
     static readonly Dictionary<string, Setor> SetorDoProvedor = new()
     {
@@ -165,7 +167,8 @@ public class MotorDeAnalise(IScoutDb db, IMemoryCache cache)
                 Gols = g.Sum(e => e.Gols), Assistencias = g.Sum(e => e.Assistencias), GolsSofridos = g.Sum(e => e.GolsSofridos),
                 Defesas = g.Sum(e => e.Defesas), Finalizacoes = g.Sum(e => e.Finalizacoes), FinalizacoesNoAlvo = g.Sum(e => e.FinalizacoesNoAlvo),
                 Passes = g.Sum(e => e.Passes), PassesDecisivos = g.Sum(e => e.PassesDecisivos),
-                PrecisaoPasses = comPrecisao.Count == 0 ? null : (double)comPrecisao.Sum(e => e.PrecisaoPasses!.Value * e.Minutos) / comPrecisao.Sum(e => e.Minutos),
+                // precisão só com 50+ passes na temporada (item 26: amostra pequena não vira "100%")
+                PrecisaoPasses = comPrecisao.Count == 0 || g.Sum(e => e.Passes) < MinimoPassesPrecisao ? null : (double)comPrecisao.Sum(e => e.PrecisaoPasses!.Value * e.Minutos) / comPrecisao.Sum(e => e.Minutos),
                 Desarmes = g.Sum(e => e.Desarmes), Bloqueios = g.Sum(e => e.Bloqueios), Interceptacoes = g.Sum(e => e.Interceptacoes),
                 Duelos = g.Sum(e => e.Duelos), DuelosGanhos = g.Sum(e => e.DuelosGanhos),
                 DriblesTentados = g.Sum(e => e.DriblesTentados), DriblesCertos = g.Sum(e => e.DriblesCertos),

@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<ObterPalpite, ResultadoPalpite?>>(sp => sp.GetRequiredService<PalpitesHandler>());
         services.AddScoped<IQueryHandler<ObterHistoricoDePalpites, HistoricoDePalpites>>(sp => sp.GetRequiredService<PalpitesHandler>());
         services.AddScoped<IQueryHandler<ObterCartaoDoAtleta, CartaoDoAtleta?>, ObterCartaoDoAtletaHandler>();
+        services.AddScoped<IQueryHandler<ObterNotasPorJogo, NotasDoAtleta?>, ObterNotasPorJogoHandler>();
         services.AddScoped<IQueryHandler<ObterLadoALado, LadoALado?>, ObterLadoALadoHandler>();
         services.AddScoped<IQueryHandler<BuscarSemEspaco, ResultadoSemEspaco>, BuscarSemEspacoHandler>();
         services.AddScoped<IQueryHandler<BuscarRevelacoesDeCopa, ResultadoBusca>, BuscarRevelacoesDeCopaHandler>();

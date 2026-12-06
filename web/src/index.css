@@ -504,6 +504,16 @@ body:has(.pj) { background: #0a0a0a; }
 .radar .area.regua { fill: var(--regua); fill-opacity: 0.14; stroke: var(--regua); stroke-dasharray: 5 3; }
 .radar .rotulo { font-size: 13px; fill: var(--ink-2); }
 .radar .valor-liga { font-weight: 700; fill: var(--ink); }
+.notas-jogo { display: grid; gap: 6px; margin-top: 6px; }
+.grafico-notas { width: 100%; height: auto; }
+.grafico-notas .mediana { stroke: var(--ink-2); stroke-opacity: 0.45; stroke-dasharray: 3 3; }
+.grafico-notas .media { stroke: var(--meter); stroke-width: 1.5; }
+.grafico-notas .barra-nota { fill: var(--muted); fill-opacity: 0.7; cursor: pointer; }
+.grafico-notas .barra-nota.boa { fill: var(--meter); fill-opacity: 0.9; }
+.grafico-notas .barra-nota.fraca { fill: var(--aviso); fill-opacity: 0.8; }
+.grafico-notas .barra-nota.sem { fill: var(--line); }
+.grafico-notas .barra-nota.participou { stroke: var(--ink); stroke-width: 1.5; }
+.grafico-notas .barra-nota:focus { outline: none; stroke: var(--ink); stroke-width: 2; }
 .radar .valor-regua { font-weight: 700; fill: var(--regua); }
 .legenda-radar { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .legenda-radar .chave { display: inline-block; width: 12px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }

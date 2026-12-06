@@ -863,6 +863,58 @@ export async function cartaoRaioX(c: CartaoDoAtleta, posicoes: DetalheAtleta['po
 }
 
 /**
+ * Cartão "Radar" (item 26): os 6 atributos do raio-x num radar grande, na liga dele e, se for de fora, o 2º polígono na régua da
+ * Série A (tracejado). Sai junto com o Raio-X.
+ */
+export async function cartaoRadar(c: CartaoDoAtleta) {
+  const liga = atributosDoRaioX(c)
+  if (liga.length < 3) return
+  await prontoParaDesenhar()
+  const a = c.resumo
+  const regua = c.regua ? atributosDoRaioX(c, 'percentilSerieA') : []
+  const temRegua = regua.length === liga.length
+  const [tela, ctx] = novaTela()
+  moldura(ctx, `Radar · ${c.competicao} ${a.temporada}`, a.nome, 64)
+  const x0 = JANELA.x, y0 = JANELA.y, w = JANELA.w, h = A - 200 - JANELA.y
+  caixa(ctx, x0, y0, w, h, 32, COR.painel)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top'
+  fonte(ctx, 30, 800); ctx.fillStyle = coresDoClube(a.clube).destaque
+  ctx.fillText([a.clube, a.funcao ?? a.setor, `${a.idade} anos`].filter(Boolean).join(' · '), L / 2, y0 + 44, w - 80)
+  if (c.nota != null) { fonte(ctx, 26, 700); ctx.fillStyle = COR.suave; ctx.fillText(`nota ${Math.round(c.nota)} · ${a.minutos} min`, L / 2, y0 + 92) }
+
+  const cx = L / 2, cy = y0 + 560, R = 330
+  const ponto = (i: number, v: number) => {
+    const ang = -Math.PI / 2 + (2 * Math.PI * i) / liga.length
+    return [cx + (R * v / 100) * Math.cos(ang), cy + (R * v / 100) * Math.sin(ang)] as const
+  }
+  const poligono = (vals: number[]) => { ctx.beginPath(); vals.forEach((v, i) => { const [x, y] = ponto(i, Math.max(3, v)); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y) }); ctx.closePath() }
+  for (const r of [25, 50, 75, 100]) {
+    poligono(liga.map(() => r)); ctx.lineWidth = r === 50 ? 3 : 2; ctx.strokeStyle = r === 50 ? '#5a5a5a' : COR.linha
+    ctx.setLineDash(r === 50 ? [10, 8] : []); ctx.stroke()
+  }
+  ctx.setLineDash([])
+  liga.forEach((_, i) => { const [x, y] = ponto(i, 100); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.strokeStyle = COR.linha; ctx.lineWidth = 2; ctx.stroke() })
+  poligono(liga.map((t) => t.valor)); ctx.fillStyle = comAlfa(COR.destaque, 0.28); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = COR.destaque; ctx.stroke()
+  if (temRegua) { poligono(regua.map((t) => t.valor)); ctx.fillStyle = comAlfa('#5aa9ff', 0.14); ctx.fill(); ctx.setLineDash([14, 8]); ctx.strokeStyle = '#5aa9ff'; ctx.lineWidth = 4; ctx.stroke(); ctx.setLineDash([]) }
+  const maior = Math.max(...liga.map((t) => t.valor))
+  liga.forEach((t, i) => {
+    const [x, y] = ponto(i, 122)
+    ctx.textAlign = Math.abs(x - cx) < 10 ? 'center' : x > cx ? 'left' : 'right'; ctx.textBaseline = 'middle'
+    const forte = t.valor === maior
+    fonte(ctx, 34, 900); ctx.fillStyle = forte ? COR.destaque : COR.texto
+    ctx.fillText(`${t.sigla} ${t.valor}`, x, y - 18)
+    fonte(ctx, 20, 600); ctx.fillStyle = temRegua ? '#5aa9ff' : COR.suave
+    ctx.fillText(temRegua ? `${t.nome} · ${regua[i].valor} na Série A` : t.nome, x, y + 18)
+  })
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'
+  const legenda = temRegua
+    ? `Dourado: nível entre os ${c.comparacao} da ${c.competicao} (0 a 100). Azul tracejado: o mesmo levado para a régua da Série A (liga ${c.regua!.deslocamento < 0 ? 'mais fraca' : 'mais forte'}). Linha tracejada = 50, o atleta mediano.`
+    : `Nível entre os ${c.comparados} ${c.comparacao} da liga com 450+ min (0 a 100). Linha tracejada = 50, o atleta mediano. Dourado = o mais forte.`
+  textoNaCaixa(ctx, legenda, x0 + 50, y0 + h - 110, w - 100, 90, 21, 16, COR.suave, 600)
+  await baixar(tela, `radar-${nomeDeArquivo(a.nome)}`)
+}
+
+/**
  * Cartão "lado a lado" (item 23.4): o candidato (esquerda) x outro atleta (direita), com a nota na régua da Série A no topo e,
  * em cada linha, o número de cada um por 90 min (dourado = quem vence) e a barra do percentil no setor da liga dele.
  */

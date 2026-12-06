@@ -156,6 +156,10 @@ api.MapGet("/palpites/proximo", async (string time, IQueryHandler<ObterPalpite, 
 api.MapGet("/atletas/{id:int}/cartao", async (int id, int? temporada, bool? todos, IQueryHandler<ObterCartaoDoAtleta, CartaoDoAtleta?> h, CancellationToken ct) =>
     await h.Handle(new ObterCartaoDoAtleta(id, temporada, todos == true), ct) is { } c ? Results.Ok(c) : Results.NotFound());
 
+// Nota jogo a jogo (item 26): sob demanda, porque analisa cada partida (até 40)
+api.MapGet("/atletas/{id:int}/notas-por-jogo", async (int id, int? temporada, int? limite, IQueryHandler<ObterNotasPorJogo, NotasDoAtleta?> h, CancellationToken ct) =>
+    await h.Handle(new ObterNotasPorJogo(id, temporada, limite ?? 20), ct) is { } n ? Results.Ok(n) : Results.NotFound());
+
 // Cartão "lado a lado": candidato (id) x outro atleta (outro), cada um no setor da própria liga; nota na régua da Série A
 api.MapGet("/atletas/{id:int}/lado-a-lado/{outro:int}", async (int id, int outro, int? temporada, IQueryHandler<ObterLadoALado, LadoALado?> h, CancellationToken ct) =>
     await h.Handle(new ObterLadoALado(id, outro, temporada), ct) is { } r ? Results.Ok(r) : Results.NotFound());

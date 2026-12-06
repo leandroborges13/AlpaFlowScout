@@ -1,4 +1,5 @@
-import type { CartaoDoAtleta, ItemDoCartao } from './api'
+import { useState } from 'react'
+import { api, type CartaoDoAtleta, type ItemDoCartao, type NotaNoJogo, type NotasDoAtleta } from './api'
 import { atributosDoRaioX } from './ParaVideo'
 
 // Item 26 (Scout visual), tela 1: radar dos atributos e barras de percentil por grupo, na liga dele e na régua da Série A.
@@ -89,6 +90,46 @@ export function PerfilDePercentis({ cartao }: { cartao: CartaoDoAtleta }) {
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+/** Nota jogo a jogo (item 26, tela 1): uma barra por jogo, a linha de 50 (atleta mediano) e a média. Carrega só no clique. */
+export function NotaJogoAJogo({ atletaId, temporada }: { atletaId: number; temporada: number }) {
+  const [notas, setNotas] = useState<NotasDoAtleta | null>(null)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [foco, setFoco] = useState<NotaNoJogo | null>(null)
+  const carregar = async () => {
+    setCarregando(true); setErro(null)
+    try { setNotas(await api.notasPorJogo(atletaId, temporada)) } catch { setErro('Não deu para carregar as notas agora.') } finally { setCarregando(false) }
+  }
+  if (!notas) return (
+    <div className="notas-jogo">
+      <button className="botao-prancheta" onClick={carregar} disabled={carregando}>{carregando ? 'Analisando os jogos…' : '📈 Ver a nota jogo a jogo'}</button>
+      {erro && <p className="obs">{erro}</p>}
+    </div>
+  )
+  if (notas.jogos.length === 0) return <p className="obs">Sem jogos com números para dar nota em {notas.competicao} {notas.temporada}.</p>
+  const L = 640, A = 160, n = notas.jogos.length, larg = L / n, y = (v: number) => A - (A * v) / 100
+  const descrever = (j: NotaNoJogo) => `${new Date(j.data + 'T12:00').toLocaleDateString('pt-BR')} · ${j.emCasa ? 'em casa' : 'fora'} contra ${j.adversario} (${j.placar}) · ${j.minutos} min${j.gols ? ` · ${j.gols} gol${j.gols > 1 ? 's' : ''}` : ''}${j.assistencias ? ` · ${j.assistencias} assist.` : ''} · ${j.nota != null ? `nota ${j.nota}` : 'sem nota (jogou pouco)'}`
+  return (
+    <div className="notas-jogo">
+      <div className="lt-legenda">
+        <span>{notas.competicao} {notas.temporada}: últimos {n} jogos</span>
+        {notas.media != null && <span>média <b>{notas.media}</b></span>}
+      </div>
+      <svg viewBox={`0 0 ${L} ${A}`} className="grafico-notas" role="img" aria-label={notas.jogos.map(descrever).join('; ')} onMouseLeave={() => setFoco(null)}>
+        <line x1={0} x2={L} y1={y(50)} y2={y(50)} className="mediana" />
+        {notas.media != null && <line x1={0} x2={L} y1={y(notas.media)} y2={y(notas.media)} className="media" />}
+        {notas.jogos.map((j, i) => (
+          <rect key={j.partidaId} x={i * larg + larg * 0.15} width={larg * 0.7}
+            y={j.nota != null ? y(j.nota) : A - 3} height={j.nota != null ? Math.max(2, (A * j.nota) / 100) : 3}
+            className={`barra-nota ${j.nota == null ? 'sem' : j.nota >= 60 ? 'boa' : j.nota < 40 ? 'fraca' : ''}${j.gols + j.assistencias > 0 ? ' participou' : ''}`}
+            tabIndex={0} onMouseEnter={() => setFoco(j)} onFocus={() => setFoco(j)} />
+        ))}
+      </svg>
+      <div className="lt-dica" aria-live="polite">{foco ? descrever(foco) : 'Passe o mouse num jogo. Linha tracejada = 50 (atleta mediano); linha cheia = a média dele.'}</div>
     </div>
   )
 }

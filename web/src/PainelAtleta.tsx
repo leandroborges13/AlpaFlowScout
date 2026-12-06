@@ -4,8 +4,8 @@ import { BarraDeEstilo, CampoDePosicoes } from './Campo'
 import { CartaoAtleta, Medidor, Retrato, euros } from './Componentes'
 import { GaleriaVideo } from './GaleriaVideo'
 import { CartaoTime } from './PainelTime'
-import { cartaoDoAtleta, cartaoLadoALado, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
-import { PerfilDePercentis } from './Radar'
+import { cartaoDoAtleta, cartaoLadoALado, cartaoRadar, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
+import { NotaJogoAJogo, PerfilDePercentis } from './Radar'
 
 type Props = {
   atleta: ResumoAtleta
@@ -38,7 +38,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
     setGerando(true)
     try {
       const [c, p] = await Promise.all([api.cartaoDoAtleta(atleta.id, atleta.temporada), parecidos ? Promise.resolve(parecidos) : api.parecidos(atleta.id, atleta.temporada).catch(() => null)])
-      setGaleria(await coletar(() => cartaoRaioX(c, detalhe?.posicoes ?? [], p)))
+      setGaleria(await coletar(async () => { await cartaoRaioX(c, detalhe?.posicoes ?? [], p); await cartaoRadar(c) }))
     }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para gerar o cartão.') }
     finally { setGerando(false) }
@@ -165,6 +165,8 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
               <h3>Perfil de atributos</h3>
               <p className="legenda">Percentil entre atletas do mesmo setor na competição. A linha marca 50, o atleta mediano.</p>
               {cartao && <PerfilDePercentis cartao={cartao} />}
+              <h4 className="sub-perfil">Nota jogo a jogo</h4>
+              <NotaJogoAJogo key={`${atleta.id}-${atleta.temporada}`} atletaId={atleta.id} temporada={atleta.temporada} />
               {cartao && <h4 className="sub-perfil">Destaques do motor</h4>}
               <div className="grade2">
                 {atributos.map((d) => <Medidor key={d.nome} nome={d.nome} valor={d.percentil} mediana />)}
