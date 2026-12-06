@@ -424,6 +424,10 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       2023 e 2024 sem escalações. Seguro para o resto do Scout: a régua das ligas usa só as 2 últimas temporadas de copa e o
       elenco atual, a temporada mais recente. A cota grátis fica para o que faltar depois (outras ligas de fora).
       Antes, no mesmo dia: `trajetorias 250` rodado de novo (268 de 269 com números).
+      **Resultado (06/12, 5.460 consultas no dia):** Série A 2022, 2023 e 2024 com as 380 partidas e escalações cada; a Série A
+      2025 também faltava no banco e entrou (380 com escalação). Libertadores e Sul-Americana 2022 a 2024 (placares), Colômbia e
+      Equador 2023 e 2024, Argentina 2024. Argentina 2023 veio sem atletas (a API não tem estatística de jogador nessa temporada).
+      Galo na Série A, gols pró/contra: 2022 45/37 · 2023 52/32 · 2024 47/54 · 2025 43/44 · 2026 46/45.
 
 ## Mapa de calor e finalizações no campo (levantamento de 03/11/2026)
 
