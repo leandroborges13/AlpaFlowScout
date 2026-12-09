@@ -25,6 +25,9 @@ public static class DependencyInjection
         services.AddScoped<IQueryHandler<ObterNotasPorJogo, NotasDoAtleta?>, ObterNotasPorJogoHandler>();
         services.AddScoped<IQueryHandler<ObterLadoALado, LadoALado?>, ObterLadoALadoHandler>();
         services.AddScoped<IQueryHandler<CompararAtletas, Comparacao?>, CompararAtletasHandler>();
+        services.AddScoped<IQueryHandler<ObterListaCurta, ListaCurta>, ObterListaCurtaHandler>();
+        services.AddScoped<ICommandHandler<SalvarAlvo, string?>, SalvarAlvoHandler>();
+        services.AddScoped<ICommandHandler<RemoverAlvo, bool>, RemoverAlvoHandler>();
         services.AddScoped<IQueryHandler<BuscarSemEspaco, ResultadoSemEspaco>, BuscarSemEspacoHandler>();
         services.AddScoped<IQueryHandler<BuscarRevelacoesDeCopa, ResultadoBusca>, BuscarRevelacoesDeCopaHandler>();
         services.AddScoped<IQueryHandler<BuscarPorPerfil, ResultadoBusca>, BuscarPorPerfilHandler>();

@@ -22,6 +22,56 @@ namespace Scout.Infrastructure.Dados.Migracoes
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Scout.Domain.AlvoDaLista", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Anotacao")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("anotacao");
+
+                    b.Property<int>("AtletaId")
+                        .HasColumnType("integer")
+                        .HasColumnName("atleta_id");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem");
+
+                    b.Property<string>("Posicao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("posicao");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_alvos_lista_curta");
+
+                    b.HasIndex("UsuarioId", "AtletaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_alvos_lista_curta_usuario_id_atleta_id");
+
+                    b.ToTable("alvos_lista_curta", (string)null);
+                });
+
             modelBuilder.Entity("Scout.Domain.Atleta", b =>
                 {
                     b.Property<int>("Id")

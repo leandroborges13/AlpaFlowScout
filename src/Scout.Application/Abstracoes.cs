@@ -20,6 +20,7 @@ public interface IScoutDb
     DbSet<EstiloNoJogo> EstilosNoJogo { get; }
     DbSet<RoteiroPosJogo> RoteirosPosJogo { get; }
     DbSet<PalpiteDaPartida> Palpites { get; }
+    DbSet<AlvoDaLista> Alvos { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);
 
     /// <summary>

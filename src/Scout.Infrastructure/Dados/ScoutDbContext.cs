@@ -48,6 +48,7 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
     public DbSet<RespostaProvedor> RespostasProvedor => Set<RespostaProvedor>();
     public DbSet<ConsultaDiaria> ConsultasDiarias => Set<ConsultaDiaria>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<AlvoDaLista> Alvos => Set<AlvoDaLista>();
 
     public async Task<IReadOnlyDictionary<string, string>> RespostasGuardadas(IReadOnlyCollection<string> chaves, CancellationToken ct) =>
         chaves.Count == 0 ? new Dictionary<string, string>()
@@ -105,5 +106,9 @@ public class ScoutDbContext(DbContextOptions<ScoutDbContext> options) : DbContex
         b.Entity<RespostaProvedor>().Property(r => r.Json).HasColumnType("jsonb");
         b.Entity<ConsultaDiaria>().HasKey(c => c.Dia);
         b.Entity<Usuario>().HasIndex(u => u.Email).IsUnique();
+        b.Entity<AlvoDaLista>().ToTable("alvos_lista_curta");
+        b.Entity<AlvoDaLista>().HasIndex(a => new { a.UsuarioId, a.AtletaId }).IsUnique();
+        b.Entity<AlvoDaLista>().Property(a => a.Posicao).HasMaxLength(30);
+        b.Entity<AlvoDaLista>().Property(a => a.Anotacao).HasMaxLength(2000);
     }
 }

@@ -95,6 +95,14 @@ export type AtletaNaComparacao = { atleta: ResumoAtleta; nota: number | null; es
 export type LinhaComparacao = { chave: string; nome: string; grupo: string; porcentagem: boolean; inverso: boolean; valores: (number | null)[]; percentis: (number | null)[]; vencedor: number | null }
 export type Comparacao = { atletas: AtletaNaComparacao[]; linhas: LinhaComparacao[]; linhasDecididas: number; explicacao: string }
 
+export type AlertaDoAlvo = { tipo: 'jogou' | 'vai-jogar' | 'contrato' | 'saiu'; texto: string }
+export type JogoDoAlvo = { partidaId: number; data: string; mandante: string; visitante: string; golsMandante?: number | null; golsVisitante?: number | null; titular?: boolean | null }
+export type AlvoNaLista = {
+  atletaId: number; nome: string; foto?: string | null; posicao: string; ordem: number; anotacao?: string | null; atualizadoEm: string
+  atleta?: ResumoAtleta | null; notaSerieA?: number | null; valorMercado?: number | null; contratoAte?: string | null
+  ultimoJogo?: JogoDoAlvo | null; proximoJogo?: JogoDoAlvo | null; alertas: AlertaDoAlvo[]
+}
+export type ListaCurta = { posicoes: string[]; alvos: AlvoNaLista[] }
 export type Parecidos = { referencia: ResumoAtleta; parecidos: { atleta: ResumoAtleta; semelhanca: number }[] }
 
 export type ResumoTime = {
@@ -175,6 +183,7 @@ async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ErroDeAcesso('Sua sessão expirou. Entre de novo.')
   }
   if (r.status === 429) throw new Error('Muitas tentativas. Aguarde um minuto e tente de novo.')
+  if (r.status === 204) return undefined as T
   if (!r.ok) {
     const corpo = await r.text()
     let mensagem = corpo
@@ -201,6 +210,11 @@ export const api = {
   notasPorJogo: (id: number, temporada: number) => pedir<NotasDoAtleta>(`/api/atletas/${id}/notas-por-jogo?temporada=${temporada}`),
   parecidos: (id: number, temporada: number) => pedir<Parecidos>(`/api/atletas/${id}/parecidos?temporada=${temporada}`),
   ladoALado: (id: number, outro: number) => pedir<LadoALado>(`/api/atletas/${id}/lado-a-lado/${outro}`),
+  /** Lista curta e time sombra do usuário logado (item 26, tela 4). */
+  listaCurta: () => pedir<ListaCurta>('/api/lista-curta'),
+  salvarAlvo: (atletaId: number, alvo: { posicao: string; ordem: number; anotacao?: string | null }) =>
+    pedir<void>(`/api/lista-curta/${atletaId}`, { method: 'PUT', body: JSON.stringify(alvo) }),
+  removerAlvo: (atletaId: number) => pedir<void>(`/api/lista-curta/${atletaId}`, { method: 'DELETE' }),
   comparar: (ids: number[]) => pedir<Comparacao>(`/api/atletas/comparar?ids=${ids.join(',')}`),
   procurarAtleta: (nome: string) => pedir<{ id: number; nome: string; onde?: string | null }[]>(`/api/atletas/procurar?nome=${encodeURIComponent(nome)}`),
   /** Busca por perfil (a mesma do chat); com mercado=true junta a Série A e as ligas de fora na régua da Série A. */

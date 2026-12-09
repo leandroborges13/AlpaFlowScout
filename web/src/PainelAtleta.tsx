@@ -5,6 +5,7 @@ import { CartaoAtleta, Medidor, Retrato, euros } from './Componentes'
 import { GaleriaVideo } from './GaleriaVideo'
 import { CartaoTime } from './PainelTime'
 import { cartaoDoAtleta, cartaoLadoALado, cartaoRadar, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
+import { BotaoListaCurta } from './ListaCurta'
 import { ComparacaoAtletas } from './Comparacao'
 import { NotaJogoAJogo, PerfilDePercentis } from './Radar'
 
@@ -127,6 +128,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
                 title="O mesmo cartão comparado com todos os jogadores de linha da liga, e não só com o setor (bom para quem joga entre setores)">🎬 Contra todos de linha</button>
             )}
             <button className="botao-prancheta" onClick={() => { setComparar(comparar === null ? '' : null); setAchados([]) }} disabled={gerando}>⚖️ Comparar</button>
+            <BotaoListaCurta atleta={atleta} />
           </div>
         )}
         {comparar !== null && (

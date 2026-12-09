@@ -189,6 +189,15 @@ api.MapGet("/atletas/comparar", async (string ids, int? temporada, IQueryHandler
     return await h.Handle(new CompararAtletas(lista, temporada), ct) is { } r ? Results.Ok(r) : Results.NotFound();
 });
 
+// Lista curta e time sombra (item 26, tela 4): de cada usuário, pelo id do login
+api.MapGet("/lista-curta", (ClaimsPrincipal u, IQueryHandler<ObterListaCurta, ListaCurta> h, CancellationToken ct) =>
+    h.Handle(new ObterListaCurta(IdDoUsuario(u)), ct));
+api.MapPut("/lista-curta/{atletaId:int}", async (int atletaId, PedidoAlvo p, ClaimsPrincipal u, ICommandHandler<SalvarAlvo, string?> h, CancellationToken ct) =>
+    await h.Handle(new SalvarAlvo(IdDoUsuario(u), atletaId, p.Posicao ?? "", p.Ordem, p.Anotacao), ct) is { } erro
+        ? Results.Problem(erro, statusCode: StatusCodes.Status400BadRequest) : Results.NoContent());
+api.MapDelete("/lista-curta/{atletaId:int}", async (int atletaId, ClaimsPrincipal u, ICommandHandler<RemoverAlvo, bool> h, CancellationToken ct) =>
+    await h.Handle(new RemoverAlvo(IdDoUsuario(u), atletaId), ct) ? Results.NoContent() : Results.NotFound());
+
 api.MapGet("/atletas/procurar", async (string nome, IScoutDb db, CancellationToken ct) =>
 {
     var atletas = await db.Atletas.AsNoTracking().Select(a => new { a.Id, a.Nome, a.NomeCompleto }).ToListAsync(ct);
@@ -337,5 +346,9 @@ app.MapFallbackToFile("index.html");
 
 app.Run();
 
+// O id do usuário logado (gravado no cookie no login)
+static int IdDoUsuario(ClaimsPrincipal u) => int.Parse(u.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
 record PedidoChat(List<MensagemChat> Mensagens);
 record PedidoLogin(string? Email, string? Senha);
+record PedidoAlvo(string? Posicao, int Ordem, string? Anotacao);

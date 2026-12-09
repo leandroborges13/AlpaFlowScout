@@ -4,6 +4,7 @@ import { CartaoAtleta } from './Componentes'
 import { Login } from './Login'
 import { PainelAtleta } from './PainelAtleta'
 import { PainelMercado } from './PainelMercado'
+import { PainelListaCurta } from './ListaCurta'
 import { CartaoPartida, PainelPartida } from './PainelPartida'
 import { CartaoTime, PainelTime } from './PainelTime'
 import { CartaoTreinador, PainelTreinador } from './PainelTreinador'
@@ -49,6 +50,7 @@ function Plataforma({ usuario, onSair }: { usuario: string; onSair: () => void }
   const [gravacao, setGravacao] = useState(lerModoGravacao)
   const [galeria, setGaleria] = useState<{ titulo: string; cartoes: Cartao[] } | null>(null)
   const [mercado, setMercado] = useState(false)
+  const [listaCurta, setListaCurta] = useState(false)
   const fim = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -91,6 +93,7 @@ function Plataforma({ usuario, onSair }: { usuario: string; onSair: () => void }
             </button>
           )}
           <button className="btn" onClick={() => setMercado(true)} title="Mapa de mercado com filtros: Série A e ligas de fora na mesma régua">🔎 Mercado</button>
+          <button className="btn" onClick={() => setListaCurta(true)} title="Seus alvos por posição, o time sombra e os avisos (jogou, contrato, saiu do clube)">⭐ Lista curta</button>
           <label className="alternar" title="Esconde fotos e escudos para gravar vídeos públicos">
             <input type="checkbox" checked={gravacao} onChange={(e) => { setGravacao(e.target.checked); salvarModoGravacao(e.target.checked) }} />
             Modo gravação
@@ -163,6 +166,7 @@ function Plataforma({ usuario, onSair }: { usuario: string; onSair: () => void }
       </footer>
 
       {/* o mercado fica aberto embaixo: fechar o atleta volta para a lista */}
+      {listaCurta && <PainelListaCurta gravacao={gravacao} onFechar={() => setListaCurta(false)} onAbrirAtleta={setAberto} />}
       {mercado && <PainelMercado gravacao={gravacao} onFechar={() => setMercado(false)} onAbrirAtleta={setAberto} />}
       {aberto && <PainelAtleta atleta={aberto} gravacao={gravacao} onFechar={() => setAberto(null)} onAbrir={setAberto} onAbrirTime={(t) => { setAberto(null); setTimeAberto(t) }} />}
       {timeAberto && (

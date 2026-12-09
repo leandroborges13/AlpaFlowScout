@@ -607,3 +607,41 @@ body:has(.pj) { background: #0a0a0a; }
 .disp-leg.serie-a { color: var(--casa); }
 .disp-leg.fora { color: var(--fora); }
 .disp-ponto.sem-regua circle { fill: transparent; stroke: var(--fora); stroke-width: 1.5; }
+
+/* Lista curta e time sombra (item 26, tela 4) */
+.lc-avisos ul { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 4px; font-size: 14px; }
+.lc-aviso.saiu { color: var(--aviso, #b45309); }
+.lc-aviso.contrato { color: #b45309; }
+@media (prefers-color-scheme: dark) { .lc-aviso.contrato { color: #fbbf24; } }
+.lc-campo { position: relative; width: 100%; max-width: 640px; aspect-ratio: 68 / 80; margin: 12px auto; border-radius: 12px;
+  background: var(--gramado); border: 2px solid var(--linha-campo);
+  background-image: linear-gradient(var(--linha-campo), var(--linha-campo)), radial-gradient(circle, transparent 54px, var(--linha-campo) 55px, transparent 57px);
+  background-size: 100% 2px, 120px 120px; background-position: 0 50%, 50% 50%; background-repeat: no-repeat; }
+.lc-vaga { position: absolute; transform: translate(-50%, -50%); width: min(30%, 170px); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; padding: 5px 7px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.lc-vaga.vazia { opacity: 0.65; }
+.lc-vaga-nome { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); font-weight: 700; margin-bottom: 2px; }
+.lc-opcao { min-height: 18px; }
+.lc-opcao .link { display: flex; align-items: center; gap: 5px; text-decoration: none; color: var(--ink); font-weight: 500; width: 100%; text-align: left; }
+.lc-opcao .link span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.lc-opcao.o1 .link { font-weight: 700; font-size: 13px; }
+.lc-opcao.o2, .lc-opcao.o3 { color: var(--ink-2); }
+.lc-opcao .retrato { width: 22px; height: 22px; font-size: 9px; flex: none; }
+.lc-opcao b { color: var(--casa); }
+.lc-vazio { color: var(--ink-2); opacity: .6; }
+.lc-sino { font-size: 11px; }
+.lc-lista section { margin-top: 12px; }
+.lc-alvo { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0; display: grid; gap: 8px; }
+.lc-alvo-topo { display: flex; gap: 10px; align-items: center; background: none; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+.lc-alvo-nome { font-weight: 700; }
+.lc-nota { margin-left: 8px; color: var(--casa); }
+.lc-alertas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; }
+.lc-controles { display: flex; gap: 8px; flex-wrap: wrap; }
+.lc-controles select, .lc-form select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.lc-anotacao, .lc-form textarea { width: 100%; box-sizing: border-box; min-height: 56px; font: inherit; font-size: 14px; padding: 8px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); resize: vertical; }
+.lc-form { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 12px; }
+.lc-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.lc-form-texto, .lc-form .acoes, .lc-form p { grid-column: 1 / -1; }
+@media (max-width: 560px) { .lc-vaga { width: 31%; font-size: 11px; padding: 4px 5px; } .lc-opcao .retrato { display: none; } }
