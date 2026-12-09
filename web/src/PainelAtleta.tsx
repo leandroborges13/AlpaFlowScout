@@ -6,6 +6,7 @@ import { GaleriaVideo } from './GaleriaVideo'
 import { CartaoTime } from './PainelTime'
 import { cartaoDoAtleta, cartaoLadoALado, cartaoRadar, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
 import { BotaoListaCurta } from './ListaCurta'
+import { RelatorioAtleta } from './Relatorio'
 import { ComparacaoAtletas } from './Comparacao'
 import { NotaJogoAJogo, PerfilDePercentis } from './Radar'
 
@@ -52,6 +53,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
   // Tela 2 do item 26: até 3 atletas escolhidos para comparar com este (este fica em primeiro)
   const [escolhidos, setEscolhidos] = useState<{ id: number; nome: string }[]>([])
   const [comparando, setComparando] = useState(false)
+  const [relatorio, setRelatorio] = useState(false)
 
   async function procurar() {
     if (!comparar?.trim()) return
@@ -128,6 +130,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
                 title="O mesmo cartão comparado com todos os jogadores de linha da liga, e não só com o setor (bom para quem joga entre setores)">🎬 Contra todos de linha</button>
             )}
             <button className="botao-prancheta" onClick={() => { setComparar(comparar === null ? '' : null); setAchados([]) }} disabled={gerando}>⚖️ Comparar</button>
+            <button className="botao-prancheta" onClick={() => setRelatorio(true)} title="Folha A4 para mandar a empresário, diretor ou jornalista">📄 Relatório PDF</button>
             <BotaoListaCurta atleta={atleta} />
           </div>
         )}
@@ -159,6 +162,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
             {escolhidos.length === 0 && <p className="card-sub" style={{ marginTop: 6 }}>Escolha até 3 atletas para comparar com {a.nome}.</p>}
           </div>
         )}
+        {relatorio && <RelatorioAtleta atleta={atleta} gravacao={gravacao} onFechar={() => setRelatorio(false)} />}
         {comparando && <ComparacaoAtletas ids={[atleta.id, ...escolhidos.map((e) => e.id)]} gravacao={gravacao} onFechar={() => setComparando(false)} />}
         {galeria && <GaleriaVideo titulo={`${a.nome}: para vídeo`} cartoes={galeria} onFechar={() => setGaleria(null)} />}
 
