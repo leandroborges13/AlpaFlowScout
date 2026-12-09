@@ -72,9 +72,13 @@ public record BuscarPorPerfil(
     // Mínimo de gols por 90 min na liga (centroavante no mercado: 0,40 por padrão no chat, ~12 gols em 30 jogos)
     double? GolsPor90Minimo = null,
     // Nacionalidades em inglês, como o provedor ("Argentina", "Uruguay"); "sul-americanos" = as 10 da Conmebol
-    string[]? Nacionalidades = null) : IQuery<ResultadoBusca>;
+    string[]? Nacionalidades = null,
+    // Garimpagem (item 26, tela 3): devolve todos os que passam nos filtros (até LimiteDispersao), com os números por 90 em `Pontos`
+    bool Dispersao = false) : IQuery<ResultadoBusca>;
 
-public record ResultadoBusca(int Encontrados, IReadOnlyList<ResumoAtleta> Atletas, IReadOnlyList<string> Observacoes);
+/// <summary>`Pontos` só na dispersão: os números de cada atleta da lista (mesma ordem de `Atletas`), chave do indicador → valor.</summary>
+public record ResultadoBusca(int Encontrados, IReadOnlyList<ResumoAtleta> Atletas, IReadOnlyList<string> Observacoes,
+    IReadOnlyList<IReadOnlyDictionary<string, double?>>? Pontos = null);
 
 public class BuscarPorPerfilHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasLigas forca) : IQueryHandler<BuscarPorPerfil, ResultadoBusca>
 {
@@ -188,8 +192,8 @@ public class BuscarPorPerfilHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasL
             observacoes.Add($"Esquema {q.Esquema}: a busca considera a função em campo; cada atleta traz quantos jogos fez com a mesma linha de defesa.");
 
         // Vínculo atual só de quem pode entrar na lista (a janela cobre os que saem com SoElencoAtual)
-        var limite = Math.Clamp(q.Limite, 1, 30);
-        var janela = pontuados.Take(limite * 4).ToList();
+        var limite = q.Dispersao ? Math.Clamp(q.Limite, 1, LimiteDispersao) : Math.Clamp(q.Limite, 1, 30);
+        var janela = pontuados.Take(q.Dispersao ? limite + limite / 4 : limite * 4).ToList();
         var vinculos = await ElencoAtual.Avaliar(db, janela.GroupBy(x => x.linha.AtletaId).ToDictionary(g => g.Key, g => g.First().linha.ClubeIds), ct);
         var foraDoElenco = janela.Count(x => vinculos.GetValueOrDefault(x.linha.AtletaId) is { NoElenco: false });
         if (q.SoElencoAtual && foraDoElenco > 0)
@@ -197,16 +201,27 @@ public class BuscarPorPerfilHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasL
         else if (foraDoElenco > 0)
             observacoes.Add("Quem saiu do clube ou não joga há mais de 60 dias vem com a Situacao preenchida: conferir antes de citar.");
 
-        var resultado = janela
+        var escolhidos = janela
             .Where(x => !q.SoElencoAtual || vinculos.GetValueOrDefault(x.linha.AtletaId) is not { NoElenco: false })
-            .Take(limite)
+            .Take(limite).ToList();
+        if (q.Dispersao && pontuados.Count > escolhidos.Count)
+            observacoes.Add($"Dispersão: os {escolhidos.Count} de nota mais alta entre {pontuados.Count}. Aperte os filtros para ver o resto.");
+        var resultado = escolhidos
             .Select(x => Resumir.De(x.linha, x.nota, atributos.Count == 0 ? null : atributos.Select(a => a.atributo), q.Esquema,
                 x.serieA is { } s && s != x.nota ? s : null,
                 forcas?.GetValueOrDefault(x.linha.CompeticaoId)?.Estimativa ?? false)
                 with { Situacao = vinculos.GetValueOrDefault(x.linha.AtletaId)?.Situacao, SemReguaSerieA = conversor is not null && x.serieA is null })
             .ToList();
-        return new ResultadoBusca(pontuados.Count, resultado, observacoes);
+        var pontos = q.Dispersao
+            ? escolhidos.Select(x => (IReadOnlyDictionary<string, double?>)x.linha.Valores
+                .Where(v => v.Key != "altura" && v.Key != "participacaoMinutos")
+                .ToDictionary(v => v.Key, v => v.Value is { } d ? Math.Round(d, 3) : (double?)null)).ToList()
+            : null;
+        return new ResultadoBusca(pontuados.Count, resultado, observacoes, pontos);
     }
+
+    /// <summary>Teto de pontos da dispersão: mais que isso vira borrão e pesa no ElencoAtual.</summary>
+    public const int LimiteDispersao = 400;
 
     /// <summary>
     /// Mercado: a temporada atual de muitas ligas está pela metade (a Europa começou em agosto). Junta a temporada anterior de cada

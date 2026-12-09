@@ -32,6 +32,8 @@ export type ResumoAtleta = {
   /** Valor de mercado em euros e fim de contrato (Bzzoiro, estimativa pública) */
   valorMercado?: number | null
   contratoAte?: string | null
+  /** Liga de fora sem régua da Série A: a nota é só a da própria liga */
+  semReguaSerieA?: boolean
   destaques: Destaque[]
   experienciaNoEsquema?: string | null
 }
@@ -203,7 +205,9 @@ export const api = {
   procurarAtleta: (nome: string) => pedir<{ id: number; nome: string; onde?: string | null }[]>(`/api/atletas/procurar?nome=${encodeURIComponent(nome)}`),
   /** Busca por perfil (a mesma do chat); com mercado=true junta a Série A e as ligas de fora na régua da Série A. */
   busca: (filtros: Record<string, unknown>) =>
-    pedir<{ encontrados: number; atletas: ResumoAtleta[]; observacoes: string[] }>('/api/busca', { method: 'POST', body: JSON.stringify(filtros) }),
+    pedir<{ encontrados: number; atletas: ResumoAtleta[]; observacoes: string[]; pontos?: Record<string, number | null>[] | null }>('/api/busca', { method: 'POST', body: JSON.stringify(filtros) }),
+  /** Ligas e copas com atletas, por temporada (a mais recente primeiro). */
+  competicoes: () => pedir<{ id: number; nome: string; temporada: number; atletas: number; copa: boolean }[]>('/api/competicoes'),
   resumoIa: (id: number, temporada: number) => pedir<{ texto: string }>(`/api/atletas/${id}/resumo-ia?temporada=${temporada}`),
   /** Times de uma liga e temporada (a tabela). */
   times: (competicao: number, temporada: number) => pedir<ResumoTime[]>(`/api/times?competicao=${competicao}&temporada=${temporada}`),

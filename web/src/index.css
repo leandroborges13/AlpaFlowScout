@@ -579,3 +579,30 @@ body:has(.pj) { background: #0a0a0a; }
 }
 .cmp-outro-setor { color: #b45309; font-weight: 600; }
 @media (prefers-color-scheme: dark) { .cmp-outro-setor { color: #fbbf24; } }
+
+/* Garimpagem: dispersão do mapa de mercado (item 26, tela 3) */
+.vista-mercado { display: inline-flex; gap: 6px; margin-right: 8px; }
+.vista-mercado .btn.ativo { background: var(--casa); color: #fff; border-color: transparent; }
+.mercado-filtros .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dispersao { display: grid; gap: 10px; }
+.disp-eixos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.disp-eixos label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.disp-eixos select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.disp-grafico { position: relative; }
+.disp-grafico svg { width: 100%; height: auto; display: block; }
+.disp-quadrante { fill: var(--casa); opacity: 0.08; }
+.disp-quad-rotulo { fill: var(--casa); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.disp-grade { stroke: var(--line); stroke-width: 1; }
+.disp-mediana { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.7; }
+.disp-marca { fill: var(--ink-2); font-size: 11px; }
+.disp-eixo { fill: var(--ink-2); font-size: 12px; }
+.disp-ponto { cursor: pointer; }
+.disp-ponto circle { fill: var(--casa); opacity: 0.35; stroke: var(--surface); stroke-width: 1; }
+.disp-ponto.de-fora circle { fill: var(--fora); }
+.disp-ponto.destaque circle { opacity: 0.95; }
+.disp-ponto.sobre circle { opacity: 1; stroke: var(--ink); stroke-width: 2; }
+.disp-ponto text { fill: var(--ink); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; pointer-events: none; }
+.disp-dica { position: absolute; top: 8px; right: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.12); pointer-events: none; max-width: 60%; }
+.disp-leg { margin: 0 2px 0 8px; }
+.disp-leg.serie-a { color: var(--casa); }
+.disp-leg.fora { color: var(--fora); }
