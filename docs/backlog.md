@@ -404,7 +404,13 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
          própria liga). Não temos xG, então não há gols × xG. Junto veio a compressão de respostas na API (Brotli/Gzip): os
          512 KB da dispersão levavam 13 s pelo túnel da Cloudflare.
       4. Lista curta e time sombra: salvar alvos por posição, notas do usuário, alerta quando o alvo joga ou o contrato entra no
-         último ano.
+         último ano. **FEITA em 09/12/2026:** botão "⭐ Lista curta" no topo e "☆ Lista curta" no painel do atleta (posição do
+         time sombra sugerida pela função, ordem 1ª/2ª/3ª ou "só observar", anotação). Tabela `alvos_lista_curta`, um alvo por
+         usuário e atleta, pelo id do login. A tela tem duas vistas: o time sombra num 4-3-3 com as 3 opções de cada posição,
+         e a lista por posição, onde dá para mudar posição e ordem, anotar e tirar. Avisos (ObterListaCurtaHandler.Alertas):
+         jogou nos últimos 7 dias (placar, titular ou entrou), joga nos próximos 7, último ano de contrato ou contrato
+         vencido (Bzzoiro), e saiu do clube (ElencoAtual). Rotas: GET /api/lista-curta, PUT e DELETE
+         /api/lista-curta/{atletaId}. Falta: aviso por WhatsApp ou e-mail (hoje só aparece ao abrir a tela).
       5. Relatório do atleta em PDF (para empresário e jornalista: faixa pro).
     - **Tecnologia:** gráficos no próprio front, com uma biblioteca (ECharts ou Recharts; D3 só para o que elas não fizerem),
       no visual da marca, modo claro e escuro. Um MCP não desenha gráfico dentro do Scout: ele ajuda no desenho (Figma, se
