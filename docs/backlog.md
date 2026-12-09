@@ -395,7 +395,14 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
          outra posição vem marcado e sem "parecido". Endpoint `GET /api/atletas/comparar?ids=`. "🎬 Cartão lado a lado" segue
          para vídeo (1 escolhido).
       3. Garimpagem: dispersão (ex.: gols/90 x xG/90, idade x nota, valor x nota), com filtros de liga, idade, valor, contrato e
-         minutos; clicar no ponto abre o atleta. Quadrante "barato e bom" em destaque.
+         minutos; clicar no ponto abre o atleta. Quadrante "barato e bom" em destaque. **FEITA em 09/12/2026:** no "🔎 Mercado",
+         botão "📍 Dispersão" (ao lado de "📋 Lista") com os mesmos filtros e mais Liga e "Contrato até". A busca vai com
+         `dispersao: true` (até 400 atletas, os de nota mais alta, com os números por 90 em `Pontos`). Eixos livres: nota na
+         régua da Série A, valor (escala log), idade, minutos, meses de contrato e os indicadores por 90. As linhas tracejadas
+         são as medianas; o quadrante bom nos dois eixos fica destacado ("barato e bom" com valor × nota) e os 8 mais
+         extremos ganham nome. Cor: liga brasileira, de fora convertida, e bolinha vazada para liga sem régua (nota da
+         própria liga). Não temos xG, então não há gols × xG. Junto veio a compressão de respostas na API (Brotli/Gzip): os
+         512 KB da dispersão levavam 13 s pelo túnel da Cloudflare.
       4. Lista curta e time sombra: salvar alvos por posição, notas do usuário, alerta quando o alvo joga ou o contrato entra no
          último ano.
       5. Relatório do atleta em PDF (para empresário e jornalista: faixa pro).

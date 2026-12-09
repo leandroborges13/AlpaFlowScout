@@ -72,6 +72,15 @@ builder.Services.AddChatClient(_ => string.IsNullOrWhiteSpace(chaveOpenAi)
         : new OpenAIClient(chaveOpenAi).GetChatClient(modelo).AsIChatClient())
     .UseFunctionInvocation();
 
+// Compressão na origem: o túnel da Cloudflare até o servidor de casa é o trecho lento (a dispersão do mercado, 512 KB em JSON,
+// levava 13 s sem compressão). Nenhuma resposta traz segredo junto de texto do usuário, então o risco do BREACH não se aplica.
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+});
+
 var app = builder.Build();
 
 // Aplica as migrações pendentes ao subir: um deploy com tabela nova já funciona sem passo manual
@@ -79,6 +88,7 @@ using (var escopo = app.Services.CreateScope())
     await escopo.ServiceProvider.GetRequiredService<ScoutDbContext>().Database.MigrateAsync();
 
 app.UseForwardedHeaders();
+app.UseResponseCompression();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseDefaultFiles();
 app.UseStaticFiles();
