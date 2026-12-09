@@ -174,11 +174,16 @@ api.MapGet("/mercado/sem-espaco", (int? participacaoMaxima, int? idadeMax, strin
 api.MapGet("/atletas/procurar", async (string nome, IScoutDb db, CancellationToken ct) =>
 {
     var atletas = await db.Atletas.AsNoTracking().Select(a => new { a.Id, a.Nome, a.NomeCompleto }).ToListAsync(ct);
-    var achados = atletas.Select(a => (a, pontos: BuscaPorNome.PontuarAtleta(nome, a.Nome, a.NomeCompleto)))
-        .Where(x => x.pontos > 0).OrderByDescending(x => x.pontos).Take(8).Select(x => x.a).ToList();
-    var fichas = (await ObterFichaAtletaHandler.Fichas(db, achados.Select(a => a.Id).ToList(), ct)).ToDictionary(f => f.Id);
-    return achados.Where(a => fichas.GetValueOrDefault(a.Id) is { TemNota: true })
-        .Select(a => new { a.Id, a.Nome, Onde = fichas[a.Id].Registros.Select(r => $"{r.Clube} · {r.Competicao} {r.Temporada}").FirstOrDefault() }).ToList();
+    // Nome comum ("Dudu") empata dezenas de atletas: corta só depois de tirar quem não tem nota e, no empate, vem quem jogou
+    // mais na temporada mais recente (antes saíam 8 ao acaso e o Dudu do Galo ficava de fora)
+    var candidatos = atletas.Select(a => (a, pontos: BuscaPorNome.PontuarAtleta(nome, a.Nome, a.NomeCompleto)))
+        .Where(x => x.pontos > 0).OrderByDescending(x => x.pontos).Take(200).ToList();
+    var fichas = (await ObterFichaAtletaHandler.Fichas(db, candidatos.Select(x => x.a.Id).ToList(), ct)).ToDictionary(f => f.Id);
+    return candidatos.Where(x => fichas.GetValueOrDefault(x.a.Id) is { TemNota: true })
+        .Select(x => (x.a, x.pontos, ultimo: fichas[x.a.Id].Registros.GroupBy(r => r.Temporada).OrderByDescending(g => g.Key).First()))
+        .OrderByDescending(x => x.pontos).ThenByDescending(x => x.ultimo.Key).ThenByDescending(x => x.ultimo.Sum(r => r.Minutos))
+        .Take(8)
+        .Select(x => new { x.a.Id, x.a.Nome, Onde = fichas[x.a.Id].Registros.Select(r => $"{r.Clube} · {r.Competicao} {r.Temporada}").FirstOrDefault() }).ToList();
 });
 
 api.MapGet("/atletas/{id:int}/parecidos", async (int id, int? temporada, int? idadeMax, IQueryHandler<AtletasParecidos, ResultadoParecidos?> h, CancellationToken ct) =>

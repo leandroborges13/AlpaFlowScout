@@ -113,11 +113,68 @@ public class Importador(ApiFootballClient api, ScoutDbContext db, ILogger<Import
             await ImportarDisputas(partidas.Values.Where(x => x.Status == "PEN" && !x.DisputaImportada).ToList(), null, ct);
             // Nos dias seguintes ao jogo o provedor ainda corrige escalação, treinador e estatísticas
             await Revisar(partidas.Values.Where(x => x.EscalacoesImportadas && x.Data > DateTime.UtcNow.AddDays(-3)).ToList(), TimeSpan.FromHours(12), ct);
+            await RemoverLinhasDeOutroClube(ligaId, temporada, partidas.Values.ToList(), ct);
         }
 
         return new ResultadoImportacao(competicao.Nome, temporada, times.Count, vistos.Select(v => v.Item1).Distinct().Count(),
             vistos.Count, partidas.Count, partidas.Values.Count(x => x.EscalacoesImportadas));
     }
+
+    /// <summary>
+    /// O /players?team=&amp;season= às vezes devolve o atleta com os números de outro clube (achado em 09/12/2026: Tiquinho com 17 gols
+    /// no Botafogo e no Santos em 2023, Dudu no Galo em 2023). Sai a linha com jogo como titular num clube em que o atleta não está
+    /// em nenhuma escalação (titulares e reservas) da competição/temporada, desde que o clube tenha escalação em todos os jogos encerrados.
+    /// As escalações vêm da resposta guardada: não gasta consulta.
+    /// </summary>
+    async Task RemoverLinhasDeOutroClube(int ligaId, int temporada, List<Partida> partidas, CancellationToken ct)
+    {
+        var encerradas = partidas.Where(p => p.Id > 0 && p.Encerrada).ToList();
+        var relacionados = new HashSet<(int Clube, int Atleta)>();
+        var jogosComEscalacao = new Dictionary<int, int>();
+        foreach (var p in encerradas.Where(p => p.EscalacoesImportadas))
+        {
+            var times = (await api.Consultar("/fixtures/lineups", new Dictionary<string, object> { ["fixture"] = p.Id }, null, ct))
+                .GetProperty("response").EnumerateArray().ToList();
+            foreach (var (clubeId, atletas) in Relacionados(times))
+            {
+                jogosComEscalacao[clubeId] = jogosComEscalacao.GetValueOrDefault(clubeId) + 1;
+                foreach (var a in atletas) relacionados.Add((clubeId, a));
+            }
+        }
+        var jogosDoClube = encerradas.SelectMany(p => new[] { p.MandanteId, p.VisitanteId }).GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
+        var linhas = await db.Estatisticas.Where(e => e.CompeticaoId == ligaId && e.Temporada == temporada && e.Titular > 0).ToListAsync(ct);
+        var sair = LinhasDeOutroClube(linhas.Select(e => (e.AtletaId, e.ClubeId, e.Titular)), relacionados, jogosDoClube, jogosComEscalacao);
+        if (sair.Count == 0) return;
+        db.Estatisticas.RemoveRange(linhas.Where(e => sair.Contains((e.AtletaId, e.ClubeId))));
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("  {Linhas} linhas de atleta em clube onde não jogou (provedor) removidas", sair.Count);
+    }
+
+    /// <summary>Clube → atletas da escalação (titulares e reservas), só de time com titulares informados.</summary>
+    public static IEnumerable<(int Clube, List<int> Atletas)> Relacionados(List<JsonElement> times)
+    {
+        foreach (var t in times)
+        {
+            if (Int(t, "team", "id") is not { } clubeId || !t.TryGetProperty("startXI", out var tit) || tit.ValueKind != JsonValueKind.Array || tit.GetArrayLength() == 0) continue;
+            var atletas = new List<int>();
+            foreach (var lista in new[] { "startXI", "substitutes" })
+            {
+                if (!t.TryGetProperty(lista, out var l) || l.ValueKind != JsonValueKind.Array) continue;
+                foreach (var x in l.EnumerateArray())
+                    if (x.TryGetProperty("player", out var j) && Int(j, "id") is { } id) atletas.Add(id);
+            }
+            yield return (clubeId, atletas);
+        }
+    }
+
+    /// <summary>As linhas (atleta, clube) a remover: titular ali, fora de todas as escalações, e clube com escalação em todo jogo.</summary>
+    public static HashSet<(int Atleta, int Clube)> LinhasDeOutroClube(IEnumerable<(int Atleta, int Clube, int Titular)> linhas,
+        HashSet<(int Clube, int Atleta)> relacionados, Dictionary<int, int> jogosDoClube, Dictionary<int, int> jogosComEscalacao) =>
+        linhas.Where(l => l.Titular > 0
+                          && jogosDoClube.GetValueOrDefault(l.Clube) is > 0 and var total
+                          && jogosComEscalacao.GetValueOrDefault(l.Clube) >= total
+                          && !relacionados.Contains((l.Clube, l.Atleta)))
+            .Select(l => (l.Atleta, l.Clube)).ToHashSet();
 
     /// <summary>
     /// O Pro voltou e trouxe um jogo que a PitchAPI ou a Bzzoiro já tinham criado (id negativo, ver ColetarPartidas e ColetarAgenda):
