@@ -577,3 +577,5 @@ body:has(.pj) { background: #0a0a0a; }
   .linha-bolinhas { grid-template-columns: 1fr auto; }
   .lb-trilho { grid-column: 1 / -1; }
 }
+.cmp-outro-setor { color: #b45309; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .cmp-outro-setor { color: #fbbf24; } }

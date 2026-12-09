@@ -117,6 +117,7 @@ export function ComparacaoAtletas({ ids, gravacao, onFechar }: Props) {
                     <span>na régua da Série A</span>
                   </div>
                   <div className={`cmp-vence cmp-txt-${k}`}>VENCE <b>{a.vence}</b> de {dados.linhas.length}</div>
+                  {a.outroSetor && <div className="cmp-parecido cmp-outro-setor">⚠️ é {a.outroSetor}: outra posição</div>}
                   {a.semelhancaComOPrimeiro != null && <div className="cmp-parecido">parecido com {dados.atletas[0].atleta.nome}: <b>{a.semelhancaComOPrimeiro}%</b></div>}
                 </div>
               ))}

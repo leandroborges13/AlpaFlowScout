@@ -89,7 +89,7 @@ export type LinhaLadoALado = { chave: string; nome: string; porcentagem: boolean
 export type LadoALado = { a: ResumoAtleta; b: ResumoAtleta; notaA: number | null; notaB: number | null; estimadaA: boolean; estimadaB: boolean; linhas: LinhaLadoALado[]; explicacao: string }
 
 /** Comparação de 2 a 4 atletas (item 26, tela 2). `vencedor`: índice em `atletas` de quem vai melhor na linha (null = empate ou falta número). */
-export type AtletaNaComparacao = { atleta: ResumoAtleta; nota: number | null; estimada: boolean; vence: number; semelhancaComOPrimeiro: number | null }
+export type AtletaNaComparacao = { atleta: ResumoAtleta; nota: number | null; estimada: boolean; vence: number; semelhancaComOPrimeiro: number | null; outroSetor?: string | null }
 export type LinhaComparacao = { chave: string; nome: string; grupo: string; porcentagem: boolean; inverso: boolean; valores: (number | null)[]; percentis: (number | null)[]; vencedor: number | null }
 export type Comparacao = { atletas: AtletaNaComparacao[]; linhas: LinhaComparacao[]; linhasDecididas: number; explicacao: string }
 

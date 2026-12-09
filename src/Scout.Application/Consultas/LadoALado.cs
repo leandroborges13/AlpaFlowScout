@@ -71,7 +71,7 @@ public class ObterLadoALadoHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasLi
 // ---------- Comparação de 2 a 4 atletas (item 26, tela 2: a evolução do lado a lado) ----------
 
 /// <summary>Um atleta na comparação: nota na régua da Série A, em quantas linhas vai melhor e o quanto parece com o primeiro.</summary>
-public record AtletaNaComparacao(ResumoAtleta Atleta, double? Nota, bool Estimada, int Vence, double? SemelhancaComOPrimeiro);
+public record AtletaNaComparacao(ResumoAtleta Atleta, double? Nota, bool Estimada, int Vence, double? SemelhancaComOPrimeiro, string? OutroSetor = null);
 
 /// <summary>
 /// Uma linha: o número de cada atleta (na ordem de `Atletas`) e o percentil no setor da liga de cada um. `Grupo`: "Fundamentais da
@@ -109,14 +109,26 @@ public class CompararAtletasHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasL
             a.Nota is null ? null : Math.Round((conversor is null ? a.Nota : conversor(a, a.Nota)) ?? a.Nota.Value),
             forcas?.GetValueOrDefault(a.CompeticaoId)?.Estimativa ?? false,
             comparacao.Count(l => l.Vencedor == i),
-            i == 0 ? null : AtletasParecidosHandler.Semelhanca(atletas[0], a, chavesSetor) is { } s ? Math.Round(s) : null)).ToList();
+            i == 0 || a.Setor != atletas[0].Setor ? null : AtletasParecidosHandler.Semelhanca(atletas[0], a, chavesSetor) is { } s ? Math.Round(s) : null,
+            a.Setor != atletas[0].Setor ? NomeDoSetor(a.Setor) : null)).ToList();
 
         var mesmaLiga = atletas.All(a => a.CompeticaoId == atletas[0].CompeticaoId && a.Temporada == atletas[0].Temporada);
         return new Comparacao(resultado, comparacao, comparacao.Count(l => l.Vencedor is not null),
-            mesmaLiga
+            (mesmaLiga
                 ? "Números por 90 minutos na mesma liga; o percentil é entre os do mesmo setor com 450+ min."
-                : "Ligas diferentes: os números por 90 min são de cada liga e o percentil é no setor da liga de cada um. A nota no topo está na régua da Série A.");
+                : "Ligas diferentes: os números por 90 min são de cada liga e o percentil é no setor da liga de cada um. A nota no topo está na régua da Série A.")
+            + (atletas.Any(a => a.Setor != atletas[0].Setor)
+                ? $" Atenção: há atleta de outra posição; as linhas são as de {NomeDoSetor(atletas[0].Setor)} e o percentil de cada um é entre os da posição dele."
+                : ""));
     }
+
+    public static string NomeDoSetor(Setor setor) => setor switch
+    {
+        Setor.Goleiro => "goleiro",
+        Setor.Defesa => "defensor",
+        Setor.Meio => "meio-campista",
+        _ => "atacante",
+    };
 
     /// <summary>As linhas pelo setor do primeiro atleta: as fundamentais (as do lado a lado) e depois o resto dos blocos do cartão.</summary>
     public static List<LinhaComparacao> Montar(IReadOnlyList<LinhaAnalise> atletas)
