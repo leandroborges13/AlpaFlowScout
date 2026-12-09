@@ -389,7 +389,11 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       1. Painel do atleta com radar de percentis por função (contra a liga dele e na régua da Série A), barras de percentil por
          grupo (finalização, criação, defesa, posse) e linha do tempo da nota por jogo.
       2. Comparação de 2 a 4 atletas: radares sobrepostos, tabela por 90 com destaque de quem ganha cada linha (evolução do
-         "⚖️ Lado a lado").
+         "⚖️ Lado a lado"). **FEITA em 09/12/2026:** botão "⚖️ Comparar" no painel junta até 3 atletas (de qualquer liga) e
+         "📊 Comparar" abre a tela: cartão por atleta com nota na régua da Série A, "VENCE X de N" e "parecido com o 1º %",
+         barra do placar, radar sobreposto e linhas de bolinhas (percentil de cada um, traço na mediana) por grupo; atleta de
+         outra posição vem marcado e sem "parecido". Endpoint `GET /api/atletas/comparar?ids=`. "🎬 Cartão lado a lado" segue
+         para vídeo (1 escolhido).
       3. Garimpagem: dispersão (ex.: gols/90 x xG/90, idade x nota, valor x nota), com filtros de liga, idade, valor, contrato e
          minutos; clicar no ponto abre o atleta. Quadrante "barato e bom" em destaque.
       4. Lista curta e time sombra: salvar alvos por posição, notas do usuário, alerta quando o alvo joga ou o contrato entra no
