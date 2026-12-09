@@ -51,6 +51,8 @@ function Plataforma({ usuario, onSair }: { usuario: string; onSair: () => void }
   const [galeria, setGaleria] = useState<{ titulo: string; cartoes: Cartao[] } | null>(null)
   const [mercado, setMercado] = useState(false)
   const [listaCurta, setListaCurta] = useState(false)
+  // muda quando um painel de atleta fecha: a lista curta aberta atrás relê (o alvo pode ter mudado lá)
+  const [versaoLista, setVersaoLista] = useState(0)
   const fim = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -166,9 +168,9 @@ function Plataforma({ usuario, onSair }: { usuario: string; onSair: () => void }
       </footer>
 
       {/* o mercado fica aberto embaixo: fechar o atleta volta para a lista */}
-      {listaCurta && <PainelListaCurta gravacao={gravacao} onFechar={() => setListaCurta(false)} onAbrirAtleta={setAberto} />}
+      {listaCurta && <PainelListaCurta versao={versaoLista} gravacao={gravacao} onFechar={() => setListaCurta(false)} onAbrirAtleta={setAberto} />}
       {mercado && <PainelMercado gravacao={gravacao} onFechar={() => setMercado(false)} onAbrirAtleta={setAberto} />}
-      {aberto && <PainelAtleta atleta={aberto} gravacao={gravacao} onFechar={() => setAberto(null)} onAbrir={setAberto} onAbrirTime={(t) => { setAberto(null); setTimeAberto(t) }} />}
+      {aberto && <PainelAtleta atleta={aberto} gravacao={gravacao} onFechar={() => { setAberto(null); setVersaoLista((v) => v + 1) }} onAbrir={setAberto} onAbrirTime={(t) => { setAberto(null); setTimeAberto(t) }} />}
       {timeAberto && (
         <PainelTime time={timeAberto} gravacao={gravacao} onFechar={() => setTimeAberto(null)} onAbrirAtleta={(a) => { setTimeAberto(null); setAberto(a) }}
           onAbrirTreinador={(t) => { setTimeAberto(null); setTreinadorAberto(t) }} />

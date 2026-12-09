@@ -644,4 +644,4 @@ body:has(.pj) { background: #0a0a0a; }
   border: 1px solid var(--line); border-radius: 12px; }
 .lc-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .lc-form-texto, .lc-form .acoes, .lc-form p { grid-column: 1 / -1; }
-@media (max-width: 560px) { .lc-vaga { width: 31%; font-size: 11px; padding: 4px 5px; } .lc-opcao .retrato { display: none; } }
+@media (max-width: 560px) { .lc-campo { aspect-ratio: 68 / 130; } .lc-vaga { width: 31%; font-size: 11px; padding: 4px 5px; } .lc-opcao { min-height: 15px; } .lc-opcao .retrato { display: none; } }

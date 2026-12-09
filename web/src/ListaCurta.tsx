@@ -36,15 +36,15 @@ export function posicaoSugerida(funcao?: string | null, setor?: string | null): 
 const nota = (a: AlvoNaLista) => a.notaSerieA ?? a.atleta?.nota ?? null
 const mesAno = (d?: string | null) => (d ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : null)
 
-type Props = { gravacao: boolean; onFechar: () => void; onAbrirAtleta: (a: ResumoAtleta) => void }
+type Props = { versao?: number; gravacao: boolean; onFechar: () => void; onAbrirAtleta: (a: ResumoAtleta) => void }
 
-export function PainelListaCurta({ gravacao, onFechar, onAbrirAtleta }: Props) {
+export function PainelListaCurta({ versao, gravacao, onFechar, onAbrirAtleta }: Props) {
   const [lista, setLista] = useState<ListaCurta | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [vista, setVista] = useState<'campo' | 'lista'>('campo')
 
   const carregar = () => api.listaCurta().then(setLista).catch((e) => setErro((e as Error).message))
-  useEffect(() => { carregar() }, [])
+  useEffect(() => { carregar() }, [versao])
 
   async function salvar(a: AlvoNaLista, muda: Partial<Pick<AlvoNaLista, 'posicao' | 'ordem' | 'anotacao'>>) {
     try {
