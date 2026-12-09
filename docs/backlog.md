@@ -428,6 +428,12 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       2025 também faltava no banco e entrou (380 com escalação). Libertadores e Sul-Americana 2022 a 2024 (placares), Colômbia e
       Equador 2023 e 2024, Argentina 2024. Argentina 2023 veio sem atletas (a API não tem estatística de jogador nessa temporada).
       Galo na Série A, gols pró/contra: 2022 45/37 · 2023 52/32 · 2024 47/54 · 2025 43/44 · 2026 46/45.
+      **Linhas de atleta no clube errado (09/12/2026):** o `/players?team=&season=` devolveu atletas com números de outro clube
+      (Tiquinho com 17 gols no Botafogo e no Santos em 2023; Dudu, Natanael e Cuello no Galo em 2023). 168 linhas saíram do banco
+      (Série A 2023: 43, 2024: 30, mais ligas de fora de 2025), com backup em /srv/dados/estatisticas-antes-fantasmas-0912.sql.gz e a
+      lista na tabela `fantasmas_0912`. Regra: titular no clube, fora de todas as escalações guardadas (titulares e reservas) dele na
+      temporada, com o clube escalado em todos os jogos. O importador passou a aplicar a mesma regra no fim de cada importação.
+      Falta: o Paulinho tem 18 gols em 2023 no banco, e os lances (e a CBF) dão 20; comparar os gols de todos pelos lances.
 
 ## Mapa de calor e finalizações no campo (levantamento de 03/11/2026)
 
