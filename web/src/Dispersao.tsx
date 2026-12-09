@@ -60,7 +60,7 @@ function escala(valores: number[], log: boolean, de: number, ate: number) {
   } else {
     const passo = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((p) => (max - min) / p <= 6) ?? 1000
     marcas = []
-    for (let m = Math.ceil(min / passo) * passo; m <= max; m += passo) marcas.push(Math.round(m * 1000) / 1000)
+    for (let m = Math.ceil(min / passo) * passo; m <= max; m += passo) marcas.push(Math.round(m * 1000) / 1000 || 0)
   }
   return { pos, marcas }
 }
@@ -84,9 +84,23 @@ export function Dispersao({ atletas, pontos, gravacao, onAbrirAtleta }: Props) {
     const mx = mediana(lista.map((p) => p.x)), my = mediana(lista.map((p) => p.y))
     const bomX = (v: number) => (ex.menosEMelhor ? v <= mx : v >= mx)
     const bomY = (v: number) => (ey.menosEMelhor ? v <= my : v >= my)
-    const pontosTela = lista.map((p) => ({ ...p, px: sx.pos(p.x), py: sy.pos(p.y), destaque: bomX(p.x) && bomY(p.y) }))
-    // nomes só dos melhores do quadrante (por nota), para não virar borrão
-    const nomeados = new Set(pontosTela.filter((p) => p.destaque).sort((a, b) => (b.a.notaSerieA ?? b.a.nota ?? 0) - (a.a.notaSerieA ?? a.a.nota ?? 0)).slice(0, 8).map((p) => p.a.id))
+    // eixo de número inteiro (idade, meses): espalha um pouco no desenho, sem mudar o número, para os pontos não virarem coluna
+    const espalha = (v: number, id: number, inteiro: boolean, s: { pos: (v: number) => number }) =>
+      inteiro ? s.pos(v + (((id * 2654435761) % 1000) / 1000 - 0.5) * 0.6) : s.pos(v)
+    const inteiroX = lista.every((p) => Number.isInteger(p.x)) && new Set(lista.map((p) => p.x)).size < 40
+    const inteiroY = lista.every((p) => Number.isInteger(p.y)) && new Set(lista.map((p) => p.y)).size < 40
+    const pontosTela = lista.map((p) => ({ ...p, px: espalha(p.x, p.a.id, inteiroX, sx), py: espalha(p.y, p.a.id * 7, inteiroY, sy), destaque: bomX(p.x) && bomY(p.y) }))
+    // nomes só dos mais extremos do quadrante (mais longe das medianas), sem um nome encostar no outro
+    const cx = sx.pos(mx), cy = sy.pos(my)
+    const nomeados = new Set<number>()
+    const caixas: { x: number; y: number; l: number }[] = []
+    for (const p of pontosTela.filter((p) => p.destaque).sort((a, b) =>
+      (Math.abs(b.px - cx) / L + Math.abs(b.py - cy) / A) - (Math.abs(a.px - cx) / L + Math.abs(a.py - cy) / A))) {
+      if (nomeados.size >= 8) break
+      const l = p.a.nome.length * 6.5 + 8
+      if (caixas.some((c) => Math.abs(c.y - p.py) < 13 && p.px < c.x + c.l && c.x < p.px + l)) continue
+      caixas.push({ x: p.px, y: p.py, l }); nomeados.add(p.a.id)
+    }
     return { pontosTela, sx, sy, mx, my, nomeados, semValor: atletas.length - lista.length }
   }, [atletas, pontos, ex, ey, m.b, m.c, m.d, m.e])
 
@@ -120,7 +134,7 @@ export function Dispersao({ atletas, pontos, gravacao, onAbrirAtleta }: Props) {
               <text className="disp-eixo" x={(m.e + L - m.d) / 2} y={A - 6} textAnchor="middle">{ex.nome}{ex.menosEMelhor ? ' · menos é melhor' : ''}</text>
               <text className="disp-eixo" transform={`translate(14 ${(m.c + A - m.b) / 2}) rotate(-90)`} textAnchor="middle">{ey.nome}{ey.menosEMelhor ? ' · menos é melhor' : ''}</text>
               {pontosTela.map((p) => (
-                <g key={`${p.a.id}-${p.a.temporada}`} className={`disp-ponto${p.destaque ? ' destaque' : ''}${p.a.notaSerieA != null || p.a.semReguaSerieA ? ' de-fora' : ''}${sobre === p.a.id ? ' sobre' : ''}`}
+                <g key={`${p.a.id}-${p.a.temporada}`} className={`disp-ponto${p.destaque ? ' destaque' : ''}${p.a.notaSerieA != null || p.a.semReguaSerieA ? ' de-fora' : ''}${p.a.semReguaSerieA ? ' sem-regua' : ''}${sobre === p.a.id ? ' sobre' : ''}`}
                   onClick={() => onAbrirAtleta(p.a)} onMouseEnter={() => setSobre(p.a.id)} onMouseLeave={() => setSobre(null)}>
                   <circle cx={p.px} cy={p.py} r={p.destaque ? 6 : 4.5} />
                   {(nomeados.has(p.a.id) || (gravacao && sobre === p.a.id)) && <text x={p.px + 8} y={p.py + 4}>{p.a.nome}</text>}
@@ -136,7 +150,7 @@ export function Dispersao({ atletas, pontos, gravacao, onAbrirAtleta }: Props) {
             )}
             <p className="legenda">
               {pontosTela.length} atletas · linhas tracejadas = mediana do grupo · em destaque o quadrante "{rotuloQuadrante}" ({pontosTela.filter((p) => p.destaque).length}).
-              <span className="disp-leg serie-a">●</span> liga brasileira <span className="disp-leg fora">●</span> liga de fora (nota convertida quando a liga tem régua).
+              <span className="disp-leg serie-a">●</span> liga brasileira <span className="disp-leg fora">●</span> liga de fora, nota convertida <span className="disp-leg fora">○</span> liga sem régua da Série A (nota da própria liga).
               {dados.semValor > 0 && ` ${dados.semValor} sem número num dos eixos ficaram de fora.`} Clique num ponto para abrir o atleta.
             </p>
           </div>

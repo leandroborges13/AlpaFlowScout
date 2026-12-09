@@ -606,3 +606,4 @@ body:has(.pj) { background: #0a0a0a; }
 .disp-leg { margin: 0 2px 0 8px; }
 .disp-leg.serie-a { color: var(--casa); }
 .disp-leg.fora { color: var(--fora); }
+.disp-ponto.sem-regua circle { fill: transparent; stroke: var(--fora); stroke-width: 1.5; }
