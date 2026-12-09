@@ -433,7 +433,11 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       (Série A 2023: 43, 2024: 30, mais ligas de fora de 2025), com backup em /srv/dados/estatisticas-antes-fantasmas-0912.sql.gz e a
       lista na tabela `fantasmas_0912`. Regra: titular no clube, fora de todas as escalações guardadas (titulares e reservas) dele na
       temporada, com o clube escalado em todos os jogos. O importador passou a aplicar a mesma regra no fim de cada importação.
-      Falta: o Paulinho tem 18 gols em 2023 no banco, e os lances (e a CBF) dão 20; comparar os gols de todos pelos lances.
+      **Gols pelos lances (09/12/2026):** mesmo sem as linhas erradas, o `/players` errava gols de alguns atletas (Paulinho 2023:
+      18, os lances e a CBF dão 20; 2024: 4 → 8). Com os lances dos 1.520 jogos da Série A 2022 a 2025 (/fixtures/events, guardados em
+      /srv/dados/eventos-serie-a), 45 linhas tiveram os gols trocados pela soma dos lances (valores antigos na tabela
+      `gols_corrigidos_0912`). Agora gols dos jogos = gols dos atletas + gols contra em cada temporada (2025: falta 2 gols de um atleta
+      sem linha no banco). Assistências ficaram como o provedor deu (o lance é menos confiável para o passe).
 
 ## Mapa de calor e finalizações no campo (levantamento de 03/11/2026)
 
