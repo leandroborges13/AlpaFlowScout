@@ -411,7 +411,14 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
          jogou nos últimos 7 dias (placar, titular ou entrou), joga nos próximos 7, último ano de contrato ou contrato
          vencido (Bzzoiro), e saiu do clube (ElencoAtual). Rotas: GET /api/lista-curta, PUT e DELETE
          /api/lista-curta/{atletaId}. Falta: aviso por WhatsApp ou e-mail (hoje só aparece ao abrir a tela).
-      5. Relatório do atleta em PDF (para empresário e jornalista: faixa pro).
+      5. Relatório do atleta em PDF (para empresário e jornalista: faixa pro). **FEITA em 09/12/2026:** botão "📄 Relatório
+         PDF" no painel do atleta abre uma folha A4 (Relatorio.tsx, portal no body, sempre no tema claro). "🖨️ Salvar em PDF"
+         usa a impressão do navegador, e o título da página vira o nome do arquivo. Conteúdo: identidade e notas (liga e régua
+         da Série A); mercado (valor, contrato, situação, ranking da nota); números da temporada e copas; resumo do analista
+         (IA); até 5 pontos fortes (percentil ≥ 75) e 3 de atenção (≤ 25); radar e barras; onde joga, funções, esquemas,
+         regularidade e estilo; trajetória; perfis parecidos; a anotação da lista curta (opcional); rodapé com a metodologia.
+         Não gera arquivo no servidor (sem biblioteca de PDF): se precisar mandar pelo WhatsApp sem passar pelo navegador,
+         fica para depois.
     - **Tecnologia:** gráficos no próprio front, com uma biblioteca (ECharts ou Recharts; D3 só para o que elas não fizerem),
       no visual da marca, modo claro e escuro. Um MCP não desenha gráfico dentro do Scout: ele ajuda no desenho (Figma, se
       houver) e não substitui a biblioteca.
