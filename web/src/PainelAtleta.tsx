@@ -5,6 +5,7 @@ import { CartaoAtleta, Medidor, Retrato, euros } from './Componentes'
 import { GaleriaVideo } from './GaleriaVideo'
 import { CartaoTime } from './PainelTime'
 import { cartaoDoAtleta, cartaoLadoALado, cartaoRadar, cartaoRaioX, cartaoTrajetoria, coletar, type Cartao } from './ParaVideo'
+import { ComparacaoAtletas } from './Comparacao'
 import { NotaJogoAJogo, PerfilDePercentis } from './Radar'
 
 type Props = {
@@ -47,6 +48,9 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
   // Lado a lado: digita o nome do outro atleta, escolhe entre os achados e sai o cartão (este atleta à esquerda)
   const [comparar, setComparar] = useState<string | null>(null)
   const [achados, setAchados] = useState<{ id: number; nome: string; onde?: string | null }[]>([])
+  // Tela 2 do item 26: até 3 atletas escolhidos para comparar com este (este fica em primeiro)
+  const [escolhidos, setEscolhidos] = useState<{ id: number; nome: string }[]>([])
+  const [comparando, setComparando] = useState(false)
 
   async function procurar() {
     if (!comparar?.trim()) return
@@ -55,7 +59,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
 
   async function ladoALado(outro: number) {
     setGerando(true)
-    try { const c = await api.ladoALado(atleta.id, outro); setGaleria(await coletar(() => cartaoLadoALado(c))); setComparar(null); setAchados([]) }
+    try { const c = await api.ladoALado(atleta.id, outro); setGaleria(await coletar(() => cartaoLadoALado(c))); setComparar(null); setAchados([]); setEscolhidos([]) }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não deu para gerar o cartão.') }
     finally { setGerando(false) }
   }
@@ -122,7 +126,7 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
               <button className="botao-prancheta" onClick={() => paraVideo(true)} disabled={gerando}
                 title="O mesmo cartão comparado com todos os jogadores de linha da liga, e não só com o setor (bom para quem joga entre setores)">🎬 Contra todos de linha</button>
             )}
-            <button className="botao-prancheta" onClick={() => { setComparar(comparar === null ? '' : null); setAchados([]) }} disabled={gerando}>⚖️ Lado a lado</button>
+            <button className="botao-prancheta" onClick={() => { setComparar(comparar === null ? '' : null); setAchados([]) }} disabled={gerando}>⚖️ Comparar</button>
           </div>
         )}
         {comparar !== null && (
@@ -132,12 +136,28 @@ export function PainelAtleta({ atleta, gravacao, onFechar, onAbrir, onAbrirTime 
               <button type="submit" className="botao-prancheta">Procurar</button>
             </form>
             {achados.map((x) => (
-              <button key={x.id} className="botao-prancheta" style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 6 }} onClick={() => ladoALado(x.id)} disabled={gerando || x.id === atleta.id}>
-                {x.nome}{x.onde ? ` · ${x.onde}` : ''}
+              <button key={x.id} className="botao-prancheta" style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 6 }}
+                onClick={() => { setEscolhidos((e) => [...e, { id: x.id, nome: x.nome }]); setAchados([]); setComparar('') }}
+                disabled={gerando || x.id === atleta.id || escolhidos.length >= 3 || escolhidos.some((e) => e.id === x.id)}>
+                + {x.nome}{x.onde ? ` · ${x.onde}` : ''}
               </button>
             ))}
+            {escolhidos.length > 0 && (
+              <div className="cmp-selecionados">
+                <span className="card-sub">{a.nome} x</span>
+                {escolhidos.map((e) => (
+                  <button key={e.id} className="cmp-chip" title="Tirar da comparação" onClick={() => setEscolhidos((l) => l.filter((x) => x.id !== e.id))}>{e.nome} ✕</button>
+                ))}
+                <button className="botao-prancheta" onClick={() => setComparando(true)}>📊 Comparar</button>
+                {escolhidos.length === 1 && (
+                  <button className="botao-prancheta" onClick={() => ladoALado(escolhidos[0].id)} disabled={gerando}>🎬 Cartão lado a lado</button>
+                )}
+              </div>
+            )}
+            {escolhidos.length === 0 && <p className="card-sub" style={{ marginTop: 6 }}>Escolha até 3 atletas para comparar com {a.nome}.</p>}
           </div>
         )}
+        {comparando && <ComparacaoAtletas ids={[atleta.id, ...escolhidos.map((e) => e.id)]} gravacao={gravacao} onFechar={() => setComparando(false)} />}
         {galeria && <GaleriaVideo titulo={`${a.nome}: para vídeo`} cartoes={galeria} onFechar={() => setGaleria(null)} />}
 
         <section className="resumo-ia">

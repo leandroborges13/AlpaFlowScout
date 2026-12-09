@@ -67,3 +67,81 @@ public class ObterLadoALadoHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasLi
         return new LinhaLadoALado(ind.Chave, ObterCartaoDoAtletaHandler.Rotulo(ind.Chave), porcentagem, va, Percentil(a), vb, Percentil(b), vence);
     }
 }
+
+// ---------- Comparação de 2 a 4 atletas (item 26, tela 2: a evolução do lado a lado) ----------
+
+/// <summary>Um atleta na comparação: nota na régua da Série A, em quantas linhas vai melhor e o quanto parece com o primeiro.</summary>
+public record AtletaNaComparacao(ResumoAtleta Atleta, double? Nota, bool Estimada, int Vence, double? SemelhancaComOPrimeiro);
+
+/// <summary>
+/// Uma linha: o número de cada atleta (na ordem de `Atletas`) e o percentil no setor da liga de cada um. `Grupo`: "Fundamentais da
+/// posição" (as do lado a lado) ou o bloco do cartão (Ataque, Passe...). `Vencedor`: índice de quem vai melhor, nulo no empate.
+/// </summary>
+public record LinhaComparacao(string Chave, string Nome, string Grupo, bool Porcentagem, bool Inverso, IReadOnlyList<double?> Valores,
+    IReadOnlyList<double?> Percentis, int? Vencedor);
+
+public record Comparacao(IReadOnlyList<AtletaNaComparacao> Atletas, IReadOnlyList<LinhaComparacao> Linhas, int LinhasDecididas, string Explicacao);
+
+public record CompararAtletas(IReadOnlyList<int> Ids, int? Temporada = null) : IQuery<Comparacao?>;
+
+public class CompararAtletasHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasLigas forca) : IQueryHandler<CompararAtletas, Comparacao?>
+{
+    public const string Fundamentais = "Fundamentais da posição";
+
+    public async Task<Comparacao?> Handle(CompararAtletas q, CancellationToken ct)
+    {
+        var ids = q.Ids.Distinct().Take(4).ToList();
+        if (ids.Count < 2) return null;
+        var linhas = await BuscarPorPerfilHandler.CarregarLinhas(db, motor, q.Temporada, null, ct, incluirExterior: true);
+        var escolhidas = ids.Select(id => linhas.Where(x => x.AtletaId == id).OrderByDescending(x => x.Minutos).FirstOrDefault()).ToList();
+        if (escolhidas.Any(x => x is null)) return null;
+        var atletas = escolhidas.Select(x => x!).ToList();
+
+        var ligas = atletas.Select(a => a.CompeticaoId).ToHashSet();
+        var conversor = await forca.Conversor(linhas.Where(x => ligas.Contains(x.CompeticaoId)).ToList(), x => x.Nota, ct);
+        var forcas = conversor is null ? null : await forca.Obter(ct);
+        var vinculos = await ElencoAtual.Avaliar(db, atletas.ToDictionary(a => a.AtletaId, a => a.ClubeIds), ct);
+
+        var comparacao = Montar(atletas);
+        var chavesSetor = Catalogo.IndicadoresDoSetor(atletas[0].Setor);
+        var resultado = atletas.Select((a, i) => new AtletaNaComparacao(
+            Resumir.De(a) with { Situacao = vinculos.GetValueOrDefault(a.AtletaId)?.Situacao },
+            a.Nota is null ? null : Math.Round((conversor is null ? a.Nota : conversor(a, a.Nota)) ?? a.Nota.Value),
+            forcas?.GetValueOrDefault(a.CompeticaoId)?.Estimativa ?? false,
+            comparacao.Count(l => l.Vencedor == i),
+            i == 0 ? null : AtletasParecidosHandler.Semelhanca(atletas[0], a, chavesSetor) is { } s ? Math.Round(s) : null)).ToList();
+
+        var mesmaLiga = atletas.All(a => a.CompeticaoId == atletas[0].CompeticaoId && a.Temporada == atletas[0].Temporada);
+        return new Comparacao(resultado, comparacao, comparacao.Count(l => l.Vencedor is not null),
+            mesmaLiga
+                ? "Números por 90 minutos na mesma liga; o percentil é entre os do mesmo setor com 450+ min."
+                : "Ligas diferentes: os números por 90 min são de cada liga e o percentil é no setor da liga de cada um. A nota no topo está na régua da Série A.");
+    }
+
+    /// <summary>As linhas pelo setor do primeiro atleta: as fundamentais (as do lado a lado) e depois o resto dos blocos do cartão.</summary>
+    public static List<LinhaComparacao> Montar(IReadOnlyList<LinhaAnalise> atletas)
+    {
+        var fundamentais = ObterLadoALadoHandler.Chaves(atletas[0].Setor);
+        var grupos = fundamentais.Select(k => (Grupo: Fundamentais, Chave: k))
+            .Concat(ObterCartaoDoAtletaHandler.Blocos(atletas[0].Setor).SelectMany(b => b.Chaves.Where(k => !fundamentais.Contains(k)).Select(k => (Grupo: b.Nome, Chave: k))));
+        return grupos.Where(g => Catalogo.PorChave.ContainsKey(g.Chave)).Select(g => Linha(atletas, Catalogo.PorChave[g.Chave], g.Grupo))
+            .Where(l => l.Valores.Count(v => v is not null) >= 2).ToList();
+    }
+
+    static LinhaComparacao Linha(IReadOnlyList<LinhaAnalise> atletas, Indicador ind, string grupo)
+    {
+        var porcentagem = ind.Chave.StartsWith("aproveitamento") || ind.Chave == "precisaoPasses";
+        var valores = atletas.Select(l => (l.Valores.GetValueOrDefault(ind.Chave) ?? ind.Valor(l)) is { } v ? Math.Round(v, porcentagem ? 0 : 2) : (double?)null).ToList();
+        var percentis = atletas.Select(l => l.Percentis.GetValueOrDefault(ind.Chave) is { } p ? Math.Round(p) : (double?)null).ToList();
+        return new LinhaComparacao(ind.Chave, ObterCartaoDoAtletaHandler.Rotulo(ind.Chave), grupo, porcentagem, ind.Inverso, valores, percentis, Vencedor(valores, ind.Inverso));
+    }
+
+    /// <summary>Quem tem o melhor número (o menor, se menos é melhor); nulo se falta número a alguém ou se o melhor empata.</summary>
+    public static int? Vencedor(IReadOnlyList<double?> valores, bool inverso)
+    {
+        if (valores.Any(v => v is null)) return null;
+        var melhor = inverso ? valores.Min() : valores.Max();
+        var indices = valores.Select((v, i) => (v, i)).Where(x => x.v == melhor).Select(x => x.i).ToList();
+        return indices.Count == 1 ? indices[0] : null;
+    }
+}

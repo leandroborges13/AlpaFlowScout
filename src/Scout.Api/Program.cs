@@ -171,6 +171,14 @@ api.MapGet("/mercado/sem-espaco", (int? participacaoMaxima, int? idadeMax, strin
         Enum.TryParse<Scout.Domain.Setor>(posicao, true, out var s) ? s : null), ct));
 
 // Busca tolerante por nome (sem acento, com erro de digitação): só quem tem nota, com o clube e a liga mais recentes
+// Comparação de 2 a 4 atletas (item 26, tela 2): ?ids=1,2,3
+api.MapGet("/atletas/comparar", async (string ids, int? temporada, IQueryHandler<CompararAtletas, Comparacao?> h, CancellationToken ct) =>
+{
+    var lista = ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out var i) ? i : 0).Where(i => i != 0).ToList();
+    if (lista.Count is < 2 or > 4) return Results.BadRequest("Escolha de 2 a 4 atletas.");
+    return await h.Handle(new CompararAtletas(lista, temporada), ct) is { } r ? Results.Ok(r) : Results.NotFound();
+});
+
 api.MapGet("/atletas/procurar", async (string nome, IScoutDb db, CancellationToken ct) =>
 {
     var atletas = await db.Atletas.AsNoTracking().Select(a => new { a.Id, a.Nome, a.NomeCompleto }).ToListAsync(ct);
