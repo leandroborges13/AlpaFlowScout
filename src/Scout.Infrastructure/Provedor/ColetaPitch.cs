@@ -40,7 +40,8 @@ public partial class ColetaPitch(HttpClient http, ScoutDbContext db, IConfigurat
         foreach (var m in finalizados)
         {
             if (jogos >= maxJogos) break;
-            var partida = Achar(m, partidas, clubes);
+            // o jogo que a coleta de jogos já ligou pelo id da PitchAPI (nome do time diferente do nosso: "Al Wahda" x "Al Wahda FC")
+            var partida = partidas.FirstOrDefault(p => p.PitchId == Texto(m, "id")) ?? Achar(m, partidas, clubes);
             if (partida is null) { semPar++; continue; }
             if (partida.PitchImportada || !partida.Encerrada) continue;
 

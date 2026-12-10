@@ -48,7 +48,9 @@ public partial class ColetaPitch
             var id = Texto(time, "id") ?? "";
             if (ligacao.TryGetValue(id, out var c)) return c;
             var nome = Texto(time, "name") ?? "";
-            var exato = daLiga.Keys.Where(k => clubes[k] == PitchApi.Nome(nome)).ToList();
+            var normal = PitchApi.Nome(nome);
+            if (ApelidosPitch.TryGetValue(normal, out var apelido)) normal = apelido;
+            var exato = daLiga.Keys.Where(k => clubes[k] == normal).ToList();
             return ligacao[id] = exato.Count == 1 ? exato[0] : ColetaBzzoiro.MelhorPar(nome, daLiga);
         }
 
@@ -241,6 +243,15 @@ public partial class ColetaPitch
     }
 
     /// <summary>O nosso jogo com o mesmo mandante e visitante: perto da data (36 h) ou ainda sem resultado (jogo adiado).</summary>
+    /// <summary>
+    /// Times da PitchAPI que o pareamento por palavras não acha (empate entre "Moscow" de vários clubes, "Dynamo" de dois):
+    /// nome da PitchAPI → o nosso (os dois sem acento e pontuação, como em <see cref="PitchApi.Nome"/>).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> ApelidosPitch = new Dictionary<string, string>
+    {
+        ["dynamomakhachkala"] = "dinamomakhachkala", ["dynamomoscow"] = "dynamo", ["lokomotivmoscow"] = "lokomotiv",
+    };
+
     public static Partida? MesmoConfronto(IEnumerable<Partida> partidas, int casa, int fora, DateTime quando) =>
         partidas.Where(p => p.MandanteId == casa && p.VisitanteId == fora && (Math.Abs((p.Data - quando).TotalHours) <= 36 || !p.Encerrada))
             .OrderBy(p => Math.Abs((p.Data - quando).TotalHours)).FirstOrDefault();

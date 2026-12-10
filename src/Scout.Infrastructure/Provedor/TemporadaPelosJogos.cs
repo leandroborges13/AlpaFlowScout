@@ -41,6 +41,11 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
             .GroupBy(e => (e.AtletaId, e.ClubeId))
             .ToDictionary(g => g.Key, g => (Jogos: g.Select(e => e.PartidaId).ToHashSet(), Setor: g.GroupBy(e => e.Setor).OrderByDescending(s => s.Count()).First().Key));
 
+        // a última temporada que o Pro leu (foto de 04/12/2026, tabela estatisticas_pro): sem ela, a soma só dos jogos coletados
+        // ficava abaixo da real onde a coleta jogo a jogo tem buraco (Rússia: 65% dos minutos). Base do Pro + jogos depois dela.
+        var doPro = gravar ? await FotoDoPro(competicaoId, temporada, ct) : [];
+        var dataDoJogo = partidas.ToDictionary(p => p.Id, p => p.Data);
+
         var existentes = await db.Estatisticas.Include(e => e.Atleta)
             .Where(e => e.CompeticaoId == competicaoId && e.Temporada == temporada)
             .ToDictionaryAsync(e => (e.AtletaId, e.ClubeId), ct);
@@ -52,7 +57,9 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
         {
             atletas++;
             var tit = titulares.TryGetValue(g.Key, out var t) ? t : default;
-            var somado = Somar(g.ToList(), tit.Jogos);
+            var somado = doPro.TryGetValue(g.Key, out var pro)
+                ? Juntar(pro, Somar(g.Where(d => dataDoJogo[d.PartidaId] > pro.AtualizadoEm).ToList(), tit.Jogos))
+                : Somar(g.ToList(), tit.Jogos);
             existentes.TryGetValue(g.Key, out var atual);
 
             if (!gravar)
@@ -78,6 +85,42 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
         log.LogInformation("Temporada pelos jogos {Competicao}/{Temporada}: {Atletas} atletas, {Novos} sem linha do Pro, {Gravados} gravados",
             competicaoId, temporada, atletas, novos, gravados);
         return new(atletas, novos, gravados, diferencas, comparados);
+    }
+
+    /// <summary>A foto do Pro, se a tabela existir (só no servidor; no banco local não há).</summary>
+    async Task<Dictionary<(int, int), EstatisticaTemporada>> FotoDoPro(int competicaoId, int temporada, CancellationToken ct)
+    {
+        var existe = await db.Database.SqlQueryRaw<bool>("select to_regclass('public.estatisticas_pro') is not null as \"Value\"").SingleAsync(ct);
+        if (!existe) return [];
+        return (await db.Estatisticas.FromSqlRaw("select * from estatisticas_pro where competicao_id = {0} and temporada = {1}", competicaoId, temporada)
+                .AsNoTracking().ToListAsync(ct))
+            .GroupBy(e => (e.AtletaId, e.ClubeId)).ToDictionary(g => g.Key, g => g.First());
+    }
+
+    /// <summary>A temporada do Pro mais os jogos coletados depois dela. A precisão de passe é a média pesada pelos passes. Público para os testes.</summary>
+    public static EstatisticaTemporada Juntar(EstatisticaTemporada pro, EstatisticaTemporada depois)
+    {
+        var passes = pro.Passes + depois.Passes;
+        var certos = (pro.PrecisaoPasses ?? 0) * pro.Passes + (depois.PrecisaoPasses ?? 0) * depois.Passes;
+        var comPrecisao = (pro.PrecisaoPasses is null ? 0 : pro.Passes) + (depois.PrecisaoPasses is null ? 0 : depois.Passes);
+        return new EstatisticaTemporada
+        {
+            PosicaoProvedor = pro.PosicaoProvedor,
+            Jogos = pro.Jogos + depois.Jogos, Titular = pro.Titular + depois.Titular, Minutos = pro.Minutos + depois.Minutos,
+            Gols = pro.Gols + depois.Gols, Assistencias = pro.Assistencias + depois.Assistencias,
+            GolsSofridos = pro.GolsSofridos + depois.GolsSofridos, Defesas = pro.Defesas + depois.Defesas,
+            Finalizacoes = pro.Finalizacoes + depois.Finalizacoes, FinalizacoesNoAlvo = pro.FinalizacoesNoAlvo + depois.FinalizacoesNoAlvo,
+            Passes = passes, PassesDecisivos = pro.PassesDecisivos + depois.PassesDecisivos,
+            PrecisaoPasses = comPrecisao > 0 ? Math.Round(certos / comPrecisao) : null,
+            Desarmes = pro.Desarmes + depois.Desarmes, Bloqueios = pro.Bloqueios + depois.Bloqueios, Interceptacoes = pro.Interceptacoes + depois.Interceptacoes,
+            Duelos = pro.Duelos + depois.Duelos, DuelosGanhos = pro.DuelosGanhos + depois.DuelosGanhos,
+            DriblesTentados = pro.DriblesTentados + depois.DriblesTentados, DriblesCertos = pro.DriblesCertos + depois.DriblesCertos,
+            FaltasCometidas = pro.FaltasCometidas + depois.FaltasCometidas, FaltasSofridas = pro.FaltasSofridas + depois.FaltasSofridas,
+            Amarelos = pro.Amarelos + depois.Amarelos, Vermelhos = pro.Vermelhos + depois.Vermelhos,
+            PenaltisConvertidos = pro.PenaltisConvertidos + depois.PenaltisConvertidos, PenaltisPerdidos = pro.PenaltisPerdidos + depois.PenaltisPerdidos,
+            PenaltisDefendidos = pro.PenaltisDefendidos + depois.PenaltisDefendidos, PenaltisSofridos = pro.PenaltisSofridos + depois.PenaltisSofridos,
+            PenaltisCometidos = pro.PenaltisCometidos + depois.PenaltisCometidos,
+        };
     }
 
     /// <summary>Soma os jogos de um atleta por um clube. Titular = escalado como titular no jogo (tabela de escalações).</summary>
@@ -174,6 +217,7 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
         para.Duelos = de.Duelos; para.DuelosGanhos = de.DuelosGanhos; para.DriblesTentados = de.DriblesTentados; para.DriblesCertos = de.DriblesCertos;
         para.FaltasCometidas = de.FaltasCometidas; para.FaltasSofridas = de.FaltasSofridas;
         para.Amarelos = de.Amarelos; para.Vermelhos = de.Vermelhos;
+        if (de.PenaltisConvertidos > 0) para.PenaltisConvertidos = de.PenaltisConvertidos; // só vem do Pro (a fonte não separa do gol)
         para.PenaltisPerdidos = de.PenaltisPerdidos; para.PenaltisDefendidos = de.PenaltisDefendidos;
         para.PenaltisSofridos = de.PenaltisSofridos; para.PenaltisCometidos = de.PenaltisCometidos;
     }

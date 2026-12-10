@@ -23,6 +23,9 @@ public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration conf
             .Select(p => (int.Parse(p[0]), int.Parse(p[1])))
             .ToList();
 
+    /// <summary>Ligas sem PitchAPI em que os atletas vêm da Bzzoiro (307 Arábia). A Ucrânia (333) não está em nenhuma das duas.</summary>
+    public static readonly HashSet<int> LigasSoBzzoiro = [307];
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var competicoes = Competicoes(config["SCOUT_ATUALIZAR"]);
@@ -92,6 +95,23 @@ public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration conf
                     log.LogError(e, "Falha na coleta da PitchAPI {Liga}/{Temporada}", liga, temporada);
                 }
             }
+            // Sem o Pro, liga que a PitchAPI não tem e a Bzzoiro tem (Arábia): o desempenho dos atletas jogo a jogo pela Bzzoiro
+            if (config["SCOUT_SEM_PRO"] == "1")
+                foreach (var (liga, temporada) in competicoes.Where(c => LigasSoBzzoiro.Contains(c.Liga)))
+                {
+                    try
+                    {
+                        using var escopo = escopos.CreateScope();
+                        await escopo.ServiceProvider.GetRequiredService<ColetaBzzoiro>().ColetarBuracos(liga, temporada, 40, ct);
+                        await escopo.ServiceProvider.GetRequiredService<ReligarDesempenhos>().Religar(ct);
+                        await escopo.ServiceProvider.GetRequiredService<ReligarDesempenhos>().AtletasNovos(temporada, true, ct);
+                        await escopo.ServiceProvider.GetRequiredService<TemporadaPelosJogos>().Somar(liga, temporada, true, ct);
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        log.LogError(e, "Falha nos atletas pela Bzzoiro {Liga}/{Temporada}", liga, temporada);
+                    }
+                }
             // Datas de nascimento que faltaram (Bzzoiro): sem data, o atleta fica fora das análises
             try
             {
