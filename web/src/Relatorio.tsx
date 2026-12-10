@@ -54,8 +54,12 @@ export function RelatorioAtleta({ atleta, gravacao, onFechar }: Props) {
 
   const hoje = new Date().toLocaleDateString('pt-BR')
   const participacoes = a.minutos > 0 ? ((a.gols + a.assistencias) * 90) / a.minutos : null
+  // num relatório que vai para fora, o grupo não leva o nome do fornecedor do dado
+  const cartaoLimpo = cartao ? { ...cartao, blocos: cartao.blocos.map((b) => ({ ...b, nome: b.nome.replace(/\s*\(PitchAPI\)/i, '') })) } : null
+  // ponto de atenção só do que a posição cobra: atacante não é cobrado por desarme, zagueiro e goleiro não por finalização
+  const foraDaPosicao = a.setor === 'Ataque' ? ['Defesa'] : a.setor === 'Defesa' || a.setor === 'Goleiro' ? ['Ataque', 'Finalização'] : []
   const fortes = cartao ? cartao.blocos.flatMap((b) => b.itens).filter((i) => i.percentil != null && i.percentil >= 75).sort((x, y) => y.percentil! - x.percentil!).slice(0, 5) : []
-  const atencao = cartao ? cartao.blocos.flatMap((b) => b.itens).filter((i) => i.percentil != null && i.percentil <= 25).sort((x, y) => x.percentil! - y.percentil!).slice(0, 3) : []
+  const atencao = cartao ? cartao.blocos.filter((b) => !foraDaPosicao.includes(b.nome)).flatMap((b) => b.itens).filter((i) => i.percentil != null && i.percentil <= 25).sort((x, y) => x.percentil! - y.percentil!).slice(0, 3) : []
   const valorItem = (v: number | null, pct: boolean) => (v == null ? '—' : pct ? `${num(v, 0)}%` : num(v))
 
   return createPortal(
@@ -133,7 +137,7 @@ export function RelatorioAtleta({ atleta, gravacao, onFechar }: Props) {
         {cartao && (
           <section className="rel-perfil">
             <h2>Perfil de atributos</h2>
-            <PerfilDePercentis cartao={cartao} />
+            <PerfilDePercentis cartao={cartaoLimpo!} />
           </section>
         )}
 
