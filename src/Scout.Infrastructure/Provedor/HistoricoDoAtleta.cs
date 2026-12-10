@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Scout.Application.Consultas;
 
@@ -9,8 +10,10 @@ namespace Scout.Infrastructure.Provedor;
 /// Clubes por temporada (/players/teams) e transferências (/transfers) do atleta.
 /// Consulta sob demanda, quando o perfil é aberto, e guarda por 7 dias.
 /// </summary>
-public class HistoricoDoAtleta(ApiFootballClient api, ILogger<HistoricoDoAtleta> log) : IHistoricoDoAtleta
+public class HistoricoDoAtleta(ApiFootballClient api, IConfiguration config, ILogger<HistoricoDoAtleta> log) : IHistoricoDoAtleta
 {
+    bool SemPro => config["SCOUT_SEM_PRO"] == "1";
+
     static readonly TimeSpan Validade = TimeSpan.FromDays(7);
 
     public async Task<TrajetoriaAtleta?> Obter(int atletaId, CancellationToken ct)
@@ -61,7 +64,9 @@ public class HistoricoDoAtleta(ApiFootballClient api, ILogger<HistoricoDoAtleta>
     async Task<Dictionary<string, (List<NumerosNaTemporada> Linhas, bool Selecao)>> NumerosPorTemporada(int atletaId, List<ClubeNaCarreira> clubes, CancellationToken ct)
     {
         var anoAtual = DateTime.UtcNow.Year;
-        var temporadas = clubes.SelectMany(c => c.Temporadas).Where(t => t > anoAtual - TemporadasComNumeros).Distinct().OrderDescending().ToList();
+        var temporadas = clubes.SelectMany(c => c.Temporadas).Where(t => t > anoAtual - TemporadasComNumeros)
+            .Where(t => !SemPro || PlanoGratis.Cobre(t)) // o plano grátis recusa as outras: não gasta a cota
+            .Distinct().OrderDescending().ToList();
         var porClube = new Dictionary<string, (List<NumerosNaTemporada> Linhas, bool Selecao)>(StringComparer.OrdinalIgnoreCase);
         foreach (var temporada in temporadas)
         {

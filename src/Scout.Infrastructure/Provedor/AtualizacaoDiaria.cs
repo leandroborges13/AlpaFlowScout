@@ -37,7 +37,8 @@ public class AtualizacaoDiaria(IServiceScopeFactory escopos, IConfiguration conf
             log.LogInformation("Próxima atualização: {Quando:dd/MM HH:mm}", proxima);
             await Task.Delay(proxima - agora, ct);
 
-            foreach (var (liga, temporada) in competicoes)
+            // sem o Pro, a API-Football grátis só responde 2022 a 2024: não gasta a cota (100/dia) em temporada que ela recusa
+            foreach (var (liga, temporada) in competicoes.Where(c => config["SCOUT_SEM_PRO"] != "1" || PlanoGratis.Cobre(c.Temporada)))
             {
                 try
                 {
