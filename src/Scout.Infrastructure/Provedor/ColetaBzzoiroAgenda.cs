@@ -20,6 +20,8 @@ public partial class ColetaBzzoiro
     {
         [71] = [9], [72] = [34], [73] = [35], [13] = [32], [11] = [33], [128] = [85], [239] = [80], [242] = [112],
         [94] = [2], [262] = [19, 20], [253] = [18], [307] = [17],
+        // Europa (10/12/2026): Inglaterra, Itália, Espanha, França, Alemanha, Holanda, Turquia e Bélgica
+        [39] = [1], [135] = [4], [140] = [3], [61] = [6], [78] = [5], [88] = [10], [203] = [11], [144] = [14],
     };
     /// <summary>Nomes da Bzzoiro que não lembram o nosso (nome sem acento e pontuação, como em <see cref="PitchApi.Nome"/>).</summary>
     static readonly Dictionary<string, string> Apelidos = new()

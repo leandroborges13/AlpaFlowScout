@@ -22,12 +22,15 @@ public class PitchApi(HttpClient http, IConfiguration config, IMemoryCache cache
         [71] = "l_1D8Xrl", [72] = "l_3qUkB8", [128] = "l_45VZuL", [239] = "l_1xXulJ", [242] = "l_1dmt9H",
         // 26/11/2026: as ligas de fora que o Scout já importa e que a PitchAPI tem de graça
         [262] = "l_3v84VE", [94] = "l_4QexZg", [253] = "l_0eg6C9", [235] = "l_2Mh0jT", [301] = "l_0aEfof", [305] = "l_3wr44B",
+        // 10/12/2026: as ligas grandes da Europa e a Bélgica, que o Pro trazia e ficaram sem placar depois dele
+        [39] = "l_4WFCIZ", [135] = "l_0ALvwF", [140] = "l_0ErfuF", [61] = "l_3FJFUl", [78] = "l_1Isor4", [88] = "l_4H43wr",
+        [203] = "l_0S1uaf", [144] = "l_2L6d1F",
     };
     // 128 Argentina, 239 Colômbia, 242 Equador, 262 México, 94 Portugal, 253 MLS, 235 Rússia, 301 Emirados, 305 Catar (grátis).
     // O Uruguai e a Arábia Saudita não estão na PitchAPI.
 
     /// <summary>Ligas em que a PitchAPI usa a temporada de dois anos ("2026/2027"): calendário europeu e o México (Apertura + Clausura).</summary>
-    static readonly HashSet<int> TemporadaDividida = [262, 94, 235, 301, 305];
+    static readonly HashSet<int> TemporadaDividida = [262, 94, 235, 301, 305, 39, 135, 140, 61, 78, 88, 203, 144];
 
     /// <summary>
     /// A temporada como a PitchAPI pede: "2026" nas ligas de ano civil e "2026/2027" nas divididas (a temporada 2026 da API-Football
