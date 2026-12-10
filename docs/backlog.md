@@ -491,6 +491,16 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
 ## Custos
 
 9. **Sair do Pro da API-Football (US$ 19/mês)** — revisto em 08/11/2026.
+    - **Checagem da 1ª madrugada só com a chave grátis (10/12/2026):**
+      - A soma da temporada pelos jogos (TemporadaPelosJogos) substituía o número do Pro desde 05/12 e ficava abaixo da real onde
+        a coleta jogo a jogo tem buraco: Rússia 65% dos minutos, Argentina 92%, MLS 95%, Série A 98%. **Corrigido:** a base é a
+        última leitura do Pro (tabela `estatisticas_pro`, criada à mão no servidor a partir do backup de 05/12, antes da 1ª soma) e
+        só os jogos depois dela são somados (Juntar). Recalculado em 12 ligas: Série A e B batem 100% com o Pro.
+      - Rússia: apelidos para Dynamo Moscow, Dynamo Makhachkala e Lokomotiv Moscow (ApelidosPitch). Emirados: a coleta de atletas
+        acha o jogo pelo id da PitchAPI já ligado. Arábia (307): atletas jogo a jogo pela Bzzoiro (LigasSoBzzoiro; 96 jogos, 28 sem par).
+      - A API-Football grátis só é consultada em 2022 a 2024 (PlanoGratis).
+      - **Sem fonte:** Ucrânia (333) não está na PitchAPI nem na Bzzoiro; fica com a última leitura do Pro (09/12) parada.
+      - As ligas grandes da Europa (39, 135, 140, 61, 78, 88, 203) nunca estiveram no SCOUT_ATUALIZAR: sem placar desde 06/12.
    - **Descoberta:** o plano grátis só libera as temporadas 2022 a 2024 (temporada atual devolve "Free plans do not have access
      to this season"). Cortar para 100 requisições/dia NÃO resolve: no grátis o Scout não recebe nada de 2026.
    - **Decisão do Leandro (08/11):** renovar o Pro por mais 1 mês para fechar a temporada 2026 com o Scout completo e, nesse mês,
