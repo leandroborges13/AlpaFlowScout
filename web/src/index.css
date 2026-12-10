@@ -711,3 +711,6 @@ body:has(.pj) { background: #0a0a0a; }
   .relatorio { box-shadow: none; width: 210mm; min-height: 0; margin: 0; }
   .relatorio * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+/* no relatório o campo vai sozinho: as funções já estão no texto ao lado (a legenda do painel estourava a coluna) */
+.rel-campo .campo-info { display: none; }
+.rel-campo .campo-bloco { grid-template-columns: 150px; }
