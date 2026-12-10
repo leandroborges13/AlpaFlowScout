@@ -500,7 +500,10 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
         acha o jogo pelo id da PitchAPI já ligado. Arábia (307): atletas jogo a jogo pela Bzzoiro (LigasSoBzzoiro; 96 jogos, 28 sem par).
       - A API-Football grátis só é consultada em 2022 a 2024 (PlanoGratis).
       - **Sem fonte:** Ucrânia (333) não está na PitchAPI nem na Bzzoiro; fica com a última leitura do Pro (09/12) parada.
-      - As ligas grandes da Europa (39, 135, 140, 61, 78, 88, 203) nunca estiveram no SCOUT_ATUALIZAR: sem placar desde 06/12.
+      - Ligas grandes da Europa e Bélgica (39, 135, 140, 61, 78, 88, 203, 144) **incluídas em 10/12** no SCOUT_ATUALIZAR, na PitchAPI
+        e na agenda da Bzzoiro (estavam sem placar desde 06/12). Recuperados ~90 placares e os atletas dos 60 jogos mais recentes de
+        cada liga; a temporada é a foto do Pro (24/11) + jogos depois. O histórico jogo a jogo de agosto a novembro entra aos poucos
+        na atualização diária (150 PitchAPI + 40 Bzzoiro por liga e dia).
    - **Descoberta:** o plano grátis só libera as temporadas 2022 a 2024 (temporada atual devolve "Free plans do not have access
      to this season"). Cortar para 100 requisições/dia NÃO resolve: no grátis o Scout não recebe nada de 2026.
    - **Decisão do Leandro (08/11):** renovar o Pro por mais 1 mês para fechar a temporada 2026 com o Scout completo e, nesse mês,
