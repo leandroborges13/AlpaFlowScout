@@ -18,4 +18,14 @@ public class ColetaBzzoiroTests
         Assert.False(ColetaBzzoiro.Confiavel(new DateOnly(2007, 1, 1)));
         Assert.True(ColetaBzzoiro.Confiavel(new DateOnly(2008, 4, 5)));
     }
+
+    [Theory]
+    [InlineData("Al-Hilal Saudi FC", "Al-Hilal", true)]
+    [InlineData("Al-Faisaly FC", "Al Faisaly", true)]
+    [InlineData("Al-Ahli Jeddah", "Al-Ahli", true)]
+    [InlineData("NEOM", "Neom SC", true)]
+    [InlineData("Al-Hilal Saudi FC", "Al-Nassr", false)]
+    [InlineData("Al-Ittihad FC", "Al-Ettifaq", false)]
+    public void Clube_no_jogo_pelas_palavras_sem_as_genericas(string nosso, string bzzoiro, bool esperado) =>
+        Assert.Equal(esperado, ColetaBzzoiro.MesmoClubeNoJogo(nosso, bzzoiro));
 }

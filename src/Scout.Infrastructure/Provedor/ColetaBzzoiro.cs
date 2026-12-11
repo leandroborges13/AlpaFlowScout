@@ -116,7 +116,7 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                 var casa = Texto(ev, "home_team") ?? "";
                 var fora = Texto(ev, "away_team") ?? "";
                 var partida = partidas.FirstOrDefault(p => p.CompeticaoId == competicao && Math.Abs((p.Data - quando).TotalHours) <= 3
-                    && (MesmoClube(clubes.GetValueOrDefault(p.MandanteId, ""), casa, null) || MesmoClube(clubes.GetValueOrDefault(p.VisitanteId, ""), fora, null)));
+                    && (MesmoClubeNoJogo(clubes.GetValueOrDefault(p.MandanteId, ""), casa) || MesmoClubeNoJogo(clubes.GetValueOrDefault(p.VisitanteId, ""), fora)));
                 if (partida is null) { semPar++; continue; }
                 if (partida.BzzoiroImportada || !partida.Encerrada || !(daSerieA.Contains(partida.MandanteId) || daSerieA.Contains(partida.VisitanteId))) continue;
 
@@ -163,8 +163,8 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
                     DateTime.TryParse(Texto(e, "event_date"), System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.AdjustToUniversal, out var quando)
                     && Math.Abs((partida.Data - quando).TotalHours) <= 3
-                    && (MesmoClube(clubes.GetValueOrDefault(partida.MandanteId, ""), Texto(e, "home_team") ?? "", null)
-                        || MesmoClube(clubes.GetValueOrDefault(partida.VisitanteId, ""), Texto(e, "away_team") ?? "", null)));
+                    && (MesmoClubeNoJogo(clubes.GetValueOrDefault(partida.MandanteId, ""), Texto(e, "home_team") ?? "")
+                        || MesmoClubeNoJogo(clubes.GetValueOrDefault(partida.VisitanteId, ""), Texto(e, "away_team") ?? "")));
                 if (ev.ValueKind != JsonValueKind.Object || Int(ev, "id") is not { } idBz) { semPar++; continue; }
                 var stats = await TodasAsPaginas($"/api/v2/events/{idBz}/player-stats/", chave, ct);
                 if (stats.Count == 0) continue;
@@ -403,6 +403,19 @@ public partial class ColetaBzzoiro(HttpClient http, ScoutDbContext db, IConfigur
         var n = PitchApi.Nome(nosso);
         if (n == PitchApi.Nome(nome) || (curto is not null && n == PitchApi.Nome(curto))) return true;
         return LigarNomes.Forca(nome, nosso, null) >= 2 || (curto is not null && LigarNomes.Forca(curto, nosso, null) >= 2);
+    }
+
+    /// <summary>
+    /// Para casar o jogo (mesma liga e ±3 h já filtram): o mesmo clube, ou as palavras do nome sem as genéricas de um contidas no
+    /// outro ("Al-Hilal Saudi FC" x "Al-Hilal", "Al-Ahli Jeddah" x "Al-Ahli", "NEOM" x "Neom SC"). Sem isso, 29 jogos da Arábia
+    /// ficavam sem par (11/12/2026).
+    /// </summary>
+    public static bool MesmoClubeNoJogo(string nosso, string nome)
+    {
+        if (MesmoClube(nosso, nome, null)) return true;
+        var a = Palavras(nosso).ToHashSet();
+        var b = Palavras(nome).ToHashSet();
+        return a.Count > 0 && b.Count > 0 && (a.IsSubsetOf(b) || b.IsSubsetOf(a));
     }
 
     /// <summary>1º de janeiro é a data que as bases usam quando só sabem o ano: não serve para a regra dos 18.</summary>

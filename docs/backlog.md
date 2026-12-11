@@ -506,6 +506,20 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
         e na agenda da Bzzoiro (estavam sem placar desde 06/12). Recuperados ~90 placares e os atletas dos 60 jogos mais recentes de
         cada liga; a temporada é a foto do Pro (24/11) + jogos depois. O histórico jogo a jogo de agosto a novembro entra aos poucos
         na atualização diária (150 PitchAPI + 40 Bzzoiro por liga e dia).
+    - **Sobras fechadas em 11/12/2026:**
+      - **Ids duplicados do Pro:** a escalação e os lances do Pro às vezes usam um id e a estatística outro (Carlos Eduardo do
+        Mirassol 520668 x 9935; Neto Moura 504957 x 9613; o atleta "sem linha" com 2 gols em 2025 era isso). 71 ids juntados
+        (812 escalações; só mesmo sobrenome, inicial compatível e candidato único; nunca escalados juntos). Cópia: tabelas
+        `juncao_520668_1112` e `juncao_ids_1112` no servidor. Ficaram de fora os ambíguos (J. Mina com 4 candidatos etc.).
+      - **Jogos abaixo dos minutos:** ~300 linhas por temporada (2025 e 2026) com minutos que não cabem nos jogos (Neto Moura
+        2 jogos e 1.656 min). Piso pelos dados que temos: jogos ≥ titular pelas escalações e ≥ jogos coletados um a um (quando os
+        minutos batem); 195 linhas da `estatisticas` e 191 da `estatisticas_pro` (só jogos até a foto). Cópia: `pisos_jogos_1112`.
+        Seguem com defeito ~480 linhas sem dado por jogo (Colômbia e Arábia 2025, sobretudo): o por 90 não muda (minutos certos).
+      - **Goleiros:** o religar de 02/12 já resolvia quase tudo; sobravam 16 linhas, 11 do Petrović do Bournemouth ("Đ. Petrović" x
+        "Djordje Petrović": o Đ não perde o acento). LigarNomes translitera đ, ø, ł, æ, œ, ß, ı, þ, ð, e o religar ganhou o 3º caminho:
+        o nome, pela regra da coleta, contra o elenco do clube na temporada.
+      - **Pênalti:** os lances da PitchAPI marcam `is_penalty`; o gol de pênalti vai no Bruto (cards.penalty_goals) e a soma da
+        temporada separa. A Bzzoiro não separa (fica só o gol). Jogos antigos: `cartoes-pitch <liga> <temporada> [max]`.
    - **Descoberta:** o plano grátis só libera as temporadas 2022 a 2024 (temporada atual devolve "Free plans do not have access
      to this season"). Cortar para 100 requisições/dia NÃO resolve: no grátis o Scout não recebe nada de 2026.
    - **Decisão do Leandro (08/11):** renovar o Pro por mais 1 mês para fechar a temporada 2026 com o Scout completo e, nesse mês,
