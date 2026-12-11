@@ -209,6 +209,7 @@ try
         {
             // o mesmo JSON que a API devolve, sem login: para gerar cartões fora do site (ex.: para material de divulgação)
             //   json cartao <atleta> [todos] · json estilo <clube> · json atleta <atleta> · json time <clube> [competição] [temporada] · json contra <clube> <outro>
+            //   json parecidos <atleta> [temporada] · json encaixe <atleta> [temporada]
             var opcoes = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
             opcoes.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
             object? resultadoJson = args[1] switch
@@ -230,6 +231,11 @@ try
                         .Handle(new Scout.Application.Consultas.ObterTimeXTime(idJson, outroJ,
                             args.Length >= 5 && int.TryParse(args[4], out var compX) ? compX : null,
                             args.Length >= 6 && int.TryParse(args[5], out var tempX) ? tempX : null), cts.Token),
+                // json parecidos <atleta> [temporada] · json encaixe <atleta> [temporada]: os botões do painel do atleta
+                "parecidos" => await sp.GetRequiredService<Scout.Application.IQueryHandler<Scout.Application.Consultas.AtletasParecidos, Scout.Application.Consultas.ResultadoParecidos?>>()
+                    .Handle(new Scout.Application.Consultas.AtletasParecidos(idJson, args.Length >= 4 && int.TryParse(args[3], out var tempP) ? tempP : null, null), cts.Token),
+                "encaixe" => await sp.GetRequiredService<Scout.Application.IQueryHandler<Scout.Application.Consultas.TimesParaAtleta, Scout.Application.Consultas.ResultadoTimesParaAtleta?>>()
+                    .Handle(new Scout.Application.Consultas.TimesParaAtleta(idJson, args.Length >= 4 && int.TryParse(args[3], out var tempE) ? tempE : null), cts.Token),
                 _ => null,
             };
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(resultadoJson, opcoes));

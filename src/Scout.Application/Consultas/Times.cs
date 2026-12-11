@@ -220,7 +220,7 @@ public class TimesParaAtletaHandler(IScoutDb db, AnaliseDeTimes analise, MotorDe
 {
     public async Task<ResultadoTimesParaAtleta?> Handle(TimesParaAtleta q, CancellationToken ct)
     {
-        var linhas = await BuscarPorPerfilHandler.CarregarLinhas(db, motor, q.Temporada, null, ct);
+        var linhas = await BuscarPorPerfilHandler.CarregarLinhasComAtleta(db, motor, q.Temporada, q.AtletaId, ct);
         var atleta = linhas.Where(l => l.AtletaId == q.AtletaId).OrderByDescending(l => l.Minutos).FirstOrDefault();
         if (atleta?.Nota is not { } notaAtleta || atleta.Funcao is null) return null;
 

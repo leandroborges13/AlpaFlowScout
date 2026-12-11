@@ -329,6 +329,23 @@ public class BuscarPorPerfilHandler(IScoutDb db, MotorDeAnalise motor, ForcaDasL
     }
 
     /// <summary>
+    /// As linhas de análise de sempre (ligas do Brasil) e, se o atleta joga numa liga de fora, também a liga dele: sem isso, "Ver
+    /// parecidos" e "Onde ele encaixa" não achavam o atleta de Portugal, do México etc. (Zé Vitor, Nacional, 11/12/2026).
+    /// </summary>
+    public static async Task<List<LinhaAnalise>> CarregarLinhasComAtleta(IScoutDb db, MotorDeAnalise motor, int? temporada, int atletaId, CancellationToken ct)
+    {
+        var linhas = await CarregarLinhas(db, motor, temporada, null, ct);
+        if (linhas.Any(l => l.AtletaId == atletaId)) return linhas;
+        var dele = await db.Estatisticas.AsNoTracking()
+            .Where(e => e.AtletaId == atletaId && e.Minutos > 0 && e.Competicao.Tipo != Competicao.TipoCopa && (temporada == null || e.Temporada == temporada))
+            .Select(e => e.CompeticaoId).Distinct().ToArrayAsync(ct);
+        if (dele.Length == 0) return linhas;
+        var ja = linhas.Select(l => l.CompeticaoId).ToHashSet();
+        linhas.AddRange((await CarregarLinhas(db, motor, temporada, dele, ct)).Where(l => !ja.Contains(l.CompeticaoId)));
+        return linhas;
+    }
+
+    /// <summary>
     /// Competição e temporada a analisar: as pedidas, ou a mais recente com estatística de cada competição.
     /// `incluirCopas: false` deixa as copas de fora quando nenhuma competição foi pedida.
     /// </summary>
@@ -506,7 +523,7 @@ public class AtletasParecidosHandler(IScoutDb db, MotorDeAnalise motor) : IQuery
 {
     public async Task<ResultadoParecidos?> Handle(AtletasParecidos q, CancellationToken ct)
     {
-        var linhas = await BuscarPorPerfilHandler.CarregarLinhas(db, motor, q.Temporada, null, ct);
+        var linhas = await BuscarPorPerfilHandler.CarregarLinhasComAtleta(db, motor, q.Temporada, q.AtletaId, ct);
         var referencia = linhas.Where(l => l.AtletaId == q.AtletaId).OrderByDescending(l => l.Minutos).FirstOrDefault();
         if (referencia is null) return null;
 
