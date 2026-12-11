@@ -520,6 +520,14 @@ A API-Football (a nossa) não tem coordenadas de lance. Opções vistas:
         o nome, pela regra da coleta, contra o elenco do clube na temporada.
       - **Pênalti:** os lances da PitchAPI marcam `is_penalty`; o gol de pênalti vai no Bruto (cards.penalty_goals) e a soma da
         temporada separa. A Bzzoiro não separa (fica só o gol). Jogos antigos: `cartoes-pitch <liga> <temporada> [max]`.
+        Rodado nos 60 jogos mais recentes de cada liga: Premier +7 pênaltis depois da foto do Pro, La Liga +8.
+      - **Arábia:** 29 jogos sem par porque a comparação de clubes era a de nome de atleta ("Al-Hilal Saudi FC" x "Al-Hilal").
+        MesmoClubeNoJogo (palavras sem as genéricas, uma contida na outra) no pareamento: 27 recuperados (814/849 atletas);
+        sobram 2 (um sem atletas na Bzzoiro ainda).
+      - **Dois jogadores da fonte no mesmo atleta:** 124 jogos com duas linhas no mesmo atleta (os dois Danilos do mesmo clube;
+        "Junior Alexis Hernández Angulo" e "Anderson Angulo" em "A. Angulo"). Fica o jogador da fonte com mais jogos; o outro foi
+        desligado em todos os jogos (206 linhas, cópia em `desligados_1112`). O religar pelo nome não liga atleta que já é de outro
+        jogador da mesma fonte.
    - **Descoberta:** o plano grátis só libera as temporadas 2022 a 2024 (temporada atual devolve "Free plans do not have access
      to this season"). Cortar para 100 requisições/dia NÃO resolve: no grátis o Scout não recebe nada de 2026.
    - **Decisão do Leandro (08/11):** renovar o Pro por mais 1 mês para fechar a temporada 2026 com o Scout completo e, nesse mês,
