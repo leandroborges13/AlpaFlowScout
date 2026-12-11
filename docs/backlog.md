@@ -131,7 +131,9 @@ o que faz o vídeo sair mais rápido, mais bonito ou com um gancho melhor. Cada 
       dourado em quem leva a melhor, e embaixo os clássicos do ano em todas as competições (até 4, com o saldo); mais o "como joga
       cada um" do estilo na liga. Galo x Cruzeiro 2026 (banco local): 8º x 3º, 52 x 69 pontos, xG 1,29 x 1,60, Vitor Hugo 63 x
       Jonathan 79; clássicos Galo 2 · 1 empate · Cruzeiro 1.
-    - **Fazer:** na semana seguinte à final.
+    - **Roteiro e cartões prontos em 11/12/2026** (marketing/video/scout-galo-x-cruzeiro no kazapet, local): 6 takes, tela cheia.
+      Números finais da Série A: Galo 10º 52 pts x Cruzeiro 3º 72; 6 clássicos no ano (Mineiro incluído, que o Scout não tem):
+      Galo 3 · 1 empate · Cruzeiro 2. `json contra <clube> <outro>` no coletor tira o time x time sem login. Falta gravar.
     - **Por quê:** entre os Shorts que mais estouraram no nicho do Galo no mês, a rivalidade com o Cruzeiro (zoação e "reação dos
       rivais") aparece várias vezes, com 50 a 200 mil views. Com dados dá para entrar nesse assunto sem baixar o nível.
     - **Conteúdo, os dois em 2026:**
