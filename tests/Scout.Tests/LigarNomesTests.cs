@@ -38,4 +38,12 @@ public class LigarNomesTests
         Assert.Equal(1, LigarNomes.Ligar("Yorlin Arce", nossos));
         Assert.Null(LigarNomes.Ligar("Kener Arce", nossos));
     }
+
+    [Theory]
+    [InlineData("Djordje Petrović", "Đ. Petrović")] // goleiro do Bournemouth, 11 jogos sem ligação até 11/12/2026
+    [InlineData("Đorđe Petrović", "Djordje Petrovic")]
+    [InlineData("Martin Odegaard", "M. Ødegaard")]
+    [InlineData("Lukasz Fabianski", "Ł. Fabiański")]
+    public void Letras_sem_acento_separavel_ligam(string fora, string nosso) =>
+        Assert.True(LigarNomes.Forca(fora, nosso, null) >= 2);
 }

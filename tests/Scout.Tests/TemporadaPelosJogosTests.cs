@@ -172,4 +172,21 @@ public class AtletasNovosTests
         Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Neto", Cadastro).Decisao);
         Assert.Equal("dúvida", ReligarDesempenhos.DecidirNovo("Léo", Cadastro).Decisao);
     }
+
+    [Fact]
+    public void Gol_de_penalti_pelos_lances_sem_disputa_e_sem_gol_contra()
+    {
+        // Palmeiras x Santos, 03/12/2026: Andreas Pereira de pênalti nos acréscimos
+        var lances = JsonDocument.Parse("""
+            {"events":[
+              {"event_type":"goal","period":"SecondHalf","player":{"id":"p_0ODQAK"},"is_own_goal":false,"is_penalty":false},
+              {"event_type":"goal","period":"SecondHalf","player":{"id":"p_3skj0z"},"is_own_goal":false,"is_penalty":true},
+              {"event_type":"goal","period":"PenaltyShootout","player":{"id":"p7"},"is_own_goal":false,"is_penalty":true},
+              {"event_type":"goal","period":"FirstHalf","player":{"id":"p8"},"is_own_goal":true,"is_penalty":true}]}
+            """).RootElement;
+        var g = ColetaPitch.GolsDePenalti(lances)!;
+        Assert.Equal(1, g["p_3skj0z"]);
+        Assert.Single(g);
+        Assert.Null(ColetaPitch.GolsDePenalti(null));
+    }
 }

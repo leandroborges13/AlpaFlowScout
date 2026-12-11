@@ -162,7 +162,7 @@ try
         {
             // item 9: liga o desempenho por jogo que ficou sem atleta (id da fonte em outro jogo; goleiro pela escalação)
             var rr = await sp.GetRequiredService<ReligarDesempenhos>().Religar(cts.Token);
-            Console.WriteLine($"Religar: {rr.SemLigacao} sem atleta; {rr.PeloId} pelo id da fonte; {rr.PelaEscalacao} goleiros pela escalação");
+            Console.WriteLine($"Religar: {rr.SemLigacao} sem atleta; {rr.PeloId} pelo id da fonte; {rr.PelaEscalacao} goleiros pela escalação; {rr.PeloNome} pelo nome");
             break;
         }
 

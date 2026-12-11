@@ -10,7 +10,7 @@ namespace Scout.Infrastructure.Provedor;
 /// <summary>Linha de desempenho por jogo que ficou sem atleta na coleta (o nome não casou com o cadastro).</summary>
 public record SemLigacao(long Id, int PartidaId, int ClubeId, string Fonte, string JogadorFonteId, bool Goleiro);
 
-public record ResultadoReligar(int SemLigacao, int PeloId, int PelaEscalacao);
+public record ResultadoReligar(int SemLigacao, int PeloId, int PelaEscalacao, int PeloNome = 0);
 
 /// <summary>Jogador da fonte ainda sem atleta: liga num atleta do cadastro (transferência), cria um novo ou fica na dúvida.</summary>
 public record AtletaNovo(string Fonte, string JogadorFonteId, string Nome, int ClubeId, int Jogos, string Decisao, int? AtletaId);
@@ -22,6 +22,8 @@ public record AtletaNovo(string Fonte, string JogadorFonteId, string Nome, int C
 ///    só com um nome ("Léo", "Marcelo", "Neto") que não casam com "Léo Jardim" — sem eles, defesas e gols sofridos da temporada
 ///    somada ficavam ~10% abaixo do Pro.
 /// Depois do goleiro, o passo 1 roda de novo (o goleiro ligado num jogo liga os outros jogos dele).
+/// 3. o nome, pela mesma regra da coleta (LigarNomes), contra o elenco do clube na temporada: vale para o atleta cuja estatística
+///    chegou depois do jogo e para as melhorias da regra (11/12/2026: "Đ. Petrović" x "Djordje Petrović", 11 jogos sem ligação).
 /// </summary>
 public class ReligarDesempenhos(ScoutDbContext db, ILogger<ReligarDesempenhos> log)
 {
@@ -46,14 +48,18 @@ public class ReligarDesempenhos(ScoutDbContext db, ILogger<ReligarDesempenhos> l
             goleiros.Select(g => (g.PartidaId, g.ClubeId, g.AtletaId)).ToList(),
             noJogo.Select(n => (n.PartidaId, n.Fonte, n.AtletaId)).ToList());
 
+        var resto = sem.Where(x => !decisoes.ContainsKey(x.Id)).Select(x => x.Id).ToList();
+        var porNome = await PeloNome(resto, ct);
+        foreach (var (id, atleta) in porNome) decisoes[id] = atleta;
+
         foreach (var grupo in decisoes.GroupBy(d => d.Value))
         {
             var ids = grupo.Select(g => g.Key).ToList();
             await db.DesempenhosAvancados.Where(d => ids.Contains(d.Id)).ExecuteUpdateAsync(s => s.SetProperty(d => d.AtletaId, grupo.Key), ct);
         }
-        log.LogInformation("Religar: {Sem} linhas sem atleta; {PeloId} ligadas pelo id da fonte e {Escalacao} goleiros pela escalação",
-            sem.Count, peloId, pelaEscalacao);
-        return new(sem.Count, peloId, pelaEscalacao);
+        log.LogInformation("Religar: {Sem} linhas sem atleta; {PeloId} ligadas pelo id da fonte, {Escalacao} goleiros pela escalação e {Nome} pelo nome",
+            sem.Count, peloId, pelaEscalacao, porNome.Count);
+        return new(sem.Count, peloId, pelaEscalacao, porNome.Count);
     }
 
     /// <summary>
@@ -132,6 +138,39 @@ public class ReligarDesempenhos(ScoutDbContext db, ILogger<ReligarDesempenhos> l
         var ids = pontos.Where(x => x.Forca == melhor).Select(x => x.Id).Distinct().ToList();
         // no cadastro inteiro (não só no clube) só o nome igual, com nome e sobrenome: "Palacios" ou "Yago" casam com gente demais
         return melhor == 3 && tokens.Count >= 2 && ids.Count == 1 ? ("ligar", ids[0]) : ("dúvida", null);
+    }
+
+    /// <summary>
+    /// Passo 3: o nome da linha contra os atletas com estatística no clube naquela temporada (LigarNomes.Ligar; na dúvida, não liga).
+    /// O atleta que já tem outra linha da mesma fonte no jogo fica de fora: dois nomes no mesmo atleta é sinal de troca.
+    /// </summary>
+    async Task<Dictionary<long, int>> PeloNome(List<long> ids, CancellationToken ct)
+    {
+        var r = new Dictionary<long, int>();
+        if (ids.Count == 0) return r;
+        var linhas = await (from d in db.DesempenhosAvancados
+                            join p in db.Partidas on d.PartidaId equals p.Id
+                            where ids.Contains(d.Id)
+                            select new { d.Id, d.PartidaId, d.ClubeId, d.Fonte, d.Nome, p.Temporada }).ToListAsync(ct);
+        var clubes = linhas.Select(l => l.ClubeId).Distinct().ToList();
+        var temporadas = linhas.Select(l => l.Temporada).Distinct().ToList();
+        var elenco = await (from e in db.Estatisticas
+                            join a in db.Atletas on e.AtletaId equals a.Id
+                            where clubes.Contains(e.ClubeId) && temporadas.Contains(e.Temporada)
+                            select new { e.ClubeId, e.Temporada, a.Id, a.Nome, a.NomeCompleto }).Distinct().ToListAsync(ct);
+        var porClube = elenco.GroupBy(e => (e.ClubeId, e.Temporada))
+            .ToDictionary(g => g.Key, g => g.Select(e => (e.Id, e.Nome, e.NomeCompleto)).Distinct().ToList());
+        var partidas = linhas.Select(l => l.PartidaId).Distinct().ToList();
+        var ocupados = (await db.DesempenhosAvancados.Where(d => partidas.Contains(d.PartidaId) && d.AtletaId != null)
+            .Select(d => new { d.PartidaId, d.Fonte, AtletaId = d.AtletaId!.Value }).ToListAsync(ct))
+            .Select(o => (o.PartidaId, o.Fonte, o.AtletaId)).ToHashSet();
+        foreach (var l in linhas)
+        {
+            if (!porClube.TryGetValue((l.ClubeId, l.Temporada), out var candidatos)) continue;
+            if (LigarNomes.Ligar(l.Nome, candidatos) is not int a || ocupados.Contains((l.PartidaId, l.Fonte, a))) continue;
+            r[l.Id] = a; ocupados.Add((l.PartidaId, l.Fonte, a));
+        }
+        return r;
     }
 
     /// <summary>Decide o atleta de cada linha (id da linha → atleta). Na dúvida, não liga.</summary>

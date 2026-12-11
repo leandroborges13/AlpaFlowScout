@@ -158,6 +158,7 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
             e.Vermelhos += b.GetValueOrDefault("red_cards");
             // o Pro não conta a finalização travada pelo adversário: a PitchAPI conta (blocked_shots)
             e.Finalizacoes -= Math.Min(j.Finalizacoes, b.GetValueOrDefault("blocked_shots"));
+            e.PenaltisConvertidos += b.GetValueOrDefault("penalty_goals");
             e.PenaltisPerdidos += b.GetValueOrDefault("missed_penalty");
             e.PenaltisDefendidos += b.GetValueOrDefault("saved_penalties");
             e.PenaltisSofridos += b.GetValueOrDefault("penalties_won");
@@ -182,6 +183,7 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
                 {
                     r["yellow_cards"] = c.TryGetProperty("yellow", out var y) && y.ValueKind == JsonValueKind.Number ? y.GetInt32() : 0;
                     r["red_cards"] = c.TryGetProperty("red", out var v2) && v2.ValueKind == JsonValueKind.Number ? v2.GetInt32() : 0;
+                    r["penalty_goals"] = c.TryGetProperty("penalty_goals", out var pg) && pg.ValueKind == JsonValueKind.Number ? pg.GetInt32() : 0;
                 }
                 return r;
             }
@@ -217,7 +219,8 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
         para.Duelos = de.Duelos; para.DuelosGanhos = de.DuelosGanhos; para.DriblesTentados = de.DriblesTentados; para.DriblesCertos = de.DriblesCertos;
         para.FaltasCometidas = de.FaltasCometidas; para.FaltasSofridas = de.FaltasSofridas;
         para.Amarelos = de.Amarelos; para.Vermelhos = de.Vermelhos;
-        if (de.PenaltisConvertidos > 0) para.PenaltisConvertidos = de.PenaltisConvertidos; // só vem do Pro (a fonte não separa do gol)
+        // PitchAPI: pelos lances ("is_penalty"); a Bzzoiro não separa do gol. Zero na soma não apaga o número que já estava.
+        if (de.PenaltisConvertidos > 0) para.PenaltisConvertidos = de.PenaltisConvertidos;
         para.PenaltisPerdidos = de.PenaltisPerdidos; para.PenaltisDefendidos = de.PenaltisDefendidos;
         para.PenaltisSofridos = de.PenaltisSofridos; para.PenaltisCometidos = de.PenaltisCometidos;
     }

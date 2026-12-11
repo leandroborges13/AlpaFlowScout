@@ -14,13 +14,35 @@ public static class LigarNomes
     public static string[] Tokens(string? nome)
     {
         var s = new StringBuilder();
-        foreach (var c in (nome ?? "").Normalize(NormalizationForm.FormD))
+        var texto = (nome ?? "").Normalize(NormalizationForm.FormD);
+        for (var i = 0; i < texto.Length; i++)
         {
+            var c = texto[i];
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-            s.Append(char.IsLetter(c) ? char.ToLowerInvariant(c) : ' ');
+            if (!char.IsLetter(c)) { s.Append(' '); continue; }
+            var inicial = i + 1 < texto.Length && texto[i + 1] == '.';
+            s.Append(Transliterar(char.ToLowerInvariant(c), inicial));
         }
         return s.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => !SemPeso.Contains(t)).ToArray();
     }
+
+    /// <summary>
+    /// Letras que não perdem o acento na decomposição: "Đ. Petrović" (cadastro) x "Djordje Petrović" (PitchAPI), "Ødegaard",
+    /// "Łukasz". A inicial ("Đ.") fica com uma letra só, para continuar valendo como inicial.
+    /// </summary>
+    static string Transliterar(char c, bool inicial) => c switch
+    {
+        'đ' => inicial ? "d" : "dj",
+        'ø' => "o",
+        'ł' => "l",
+        'æ' => inicial ? "a" : "ae",
+        'œ' => inicial ? "o" : "oe",
+        'ß' => "ss",
+        'ı' => "i",
+        'þ' => inicial ? "t" : "th",
+        'ð' => "d",
+        _ => c.ToString(),
+    };
 
     /// <summary>Força da ligação: 3 nome igual; 2 mesmo sobrenome e inicial compatível; 1 um nome contido no outro (ou no completo); 0 nada.</summary>
     public static int Forca(string nomeFora, string nosso, string? completo)
