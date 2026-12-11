@@ -151,7 +151,7 @@ public class ReligarDesempenhos(ScoutDbContext db, ILogger<ReligarDesempenhos> l
         var linhas = await (from d in db.DesempenhosAvancados
                             join p in db.Partidas on d.PartidaId equals p.Id
                             where ids.Contains(d.Id)
-                            select new { d.Id, d.PartidaId, d.ClubeId, d.Fonte, d.Nome, p.Temporada }).ToListAsync(ct);
+                            select new { d.Id, d.PartidaId, d.ClubeId, d.Fonte, d.Nome, d.JogadorFonteId, p.Temporada }).ToListAsync(ct);
         var clubes = linhas.Select(l => l.ClubeId).Distinct().ToList();
         var temporadas = linhas.Select(l => l.Temporada).Distinct().ToList();
         var elenco = await (from e in db.Estatisticas
@@ -164,10 +164,18 @@ public class ReligarDesempenhos(ScoutDbContext db, ILogger<ReligarDesempenhos> l
         var ocupados = (await db.DesempenhosAvancados.Where(d => partidas.Contains(d.PartidaId) && d.AtletaId != null)
             .Select(d => new { d.PartidaId, d.Fonte, AtletaId = d.AtletaId!.Value }).ToListAsync(ct))
             .Select(o => (o.PartidaId, o.Fonte, o.AtletaId)).ToHashSet();
+        // atleta que já é de outro jogador da mesma fonte não muda de dono pelo nome ("A. Angulo" é do Anderson Angulo, não do
+        // Junior Alexis Hernández Angulo; os dois Danilos do mesmo clube)
+        var candidatosIds = porClube.Values.SelectMany(c => c.Select(x => x.Id)).Distinct().ToList();
+        var donos = (await db.DesempenhosAvancados.Where(d => d.AtletaId != null && candidatosIds.Contains(d.AtletaId!.Value))
+                .Select(d => new { d.Fonte, AtletaId = d.AtletaId!.Value, d.JogadorFonteId }).Distinct().ToListAsync(ct))
+            .GroupBy(d => (d.Fonte, d.AtletaId)).ToDictionary(g => g.Key, g => g.Select(x => x.JogadorFonteId).ToHashSet());
         foreach (var l in linhas)
         {
             if (!porClube.TryGetValue((l.ClubeId, l.Temporada), out var candidatos)) continue;
             if (LigarNomes.Ligar(l.Nome, candidatos) is not int a || ocupados.Contains((l.PartidaId, l.Fonte, a))) continue;
+            if (donos.TryGetValue((l.Fonte, a), out var dono) && !dono.Contains(l.JogadorFonteId)) continue;
+            (donos.TryGetValue((l.Fonte, a), out var d2) ? d2 : donos[(l.Fonte, a)] = []).Add(l.JogadorFonteId);
             r[l.Id] = a; ocupados.Add((l.PartidaId, l.Fonte, a));
         }
         return r;
