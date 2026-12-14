@@ -60,6 +60,7 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
             var somado = doPro.TryGetValue(g.Key, out var pro)
                 ? Juntar(pro, Somar(g.Where(d => dataDoJogo[d.PartidaId] > pro.AtualizadoEm).ToList(), tit.Jogos))
                 : Somar(g.ToList(), tit.Jogos);
+            if (pro is not null) somado.GolsSofridos = GolsSofridosDoGoleiro(somado, g.ToList());
             existentes.TryGetValue(g.Key, out var atual);
 
             if (!gravar)
@@ -122,6 +123,15 @@ public class TemporadaPelosJogos(ScoutDbContext db, ILogger<TemporadaPelosJogos>
             PenaltisCometidos = pro.PenaltisCometidos + depois.PenaltisCometidos,
         };
     }
+
+    /// <summary>
+    /// A foto do Pro conta gols sofridos a menos (Série A 2026: 892, contra 1.011 nos placares; Everson 27, e foram 33). Para goleiro com
+    /// todos os jogos coletados vale a soma jogo a jogo; com buraco na coleta, ou jogador de linha, fica o número do Pro. Público para os testes.
+    /// </summary>
+    public static int GolsSofridosDoGoleiro(EstatisticaTemporada temporada, List<DesempenhoAvancado> jogos) =>
+        temporada.PosicaoProvedor == "Goalkeeper" && jogos.Count >= temporada.Jogos
+            ? Math.Max(temporada.GolsSofridos, Somar(jogos, null).GolsSofridos)
+            : temporada.GolsSofridos;
 
     /// <summary>Soma os jogos de um atleta por um clube. Titular = escalado como titular no jogo (tabela de escalações).</summary>
     public static EstatisticaTemporada Somar(List<DesempenhoAvancado> jogos, HashSet<int>? titular)

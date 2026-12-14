@@ -23,6 +23,17 @@ public class TemporadaPelosJogosTests
         DuelosGanhos = 4, DuelosPerdidos = 2, Dribles = 3, DriblesCertos = 1, Bruto = bruto,
     };
 
+    [Theory]
+    [InlineData("Goalkeeper", 2, 4)] // todos os jogos coletados: vale a soma (3 + 1)
+    [InlineData("Goalkeeper", 3, 2)] // falta um jogo na coleta: fica o número do Pro
+    [InlineData("Defender", 2, 2)]   // jogador de linha: fica o número do Pro
+    public void Gols_sofridos_do_goleiro_pela_soma_dos_jogos(string posicao, int jogosNoPro, int esperado)
+    {
+        var temporada = new EstatisticaTemporada { Jogos = jogosNoPro, PosicaoProvedor = posicao, GolsSofridos = 2 };
+        var jogos = new List<DesempenhoAvancado> { Jogo(1, 90, 0, 20, 10, Bruto(3, 0, 0, 0)), Jogo(2, 90, 0, 20, 10, Bruto(1, 0, 0, 0)) };
+        Assert.Equal(esperado, TemporadaPelosJogos.GolsSofridosDoGoleiro(temporada, jogos));
+    }
+
     [Fact]
     public void Soma_os_jogos_com_titular_pela_escalacao_e_cartoes_pelos_lances()
     {
