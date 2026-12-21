@@ -10,11 +10,17 @@ using Scout.Domain;
 
 namespace Scout.Application.Chat;
 
-public record MensagemChat(string Papel, string Texto);
+/// <remarks>`Contexto`: os IDs que a resposta anterior achou (ver <see cref="RespostaChat.Contexto"/>), devolvidos pela tela.</remarks>
+public record MensagemChat(string Papel, string Texto, string? Contexto = null);
 
 /// <summary>Resposta do chat: o texto e os atletas citados e os times citados, para a tela mostrar os cartões.</summary>
+/// <remarks>
+/// `Contexto`: os IDs de atletas, times e treinadores que as ferramentas acharam nesta resposta. O histórico só guarda texto, então
+/// no "Sim, quero a análise" seguinte a IA perdia o ID e chutava outro (Luciano Gondou, digitado "Gandou", 21/12/2026). A tela
+/// guarda o contexto com a mensagem e devolve na próxima pergunta.
+/// </remarks>
 public record RespostaChat(string Texto, IReadOnlyList<ResumoAtleta> Atletas, IReadOnlyList<ResumoTime> Times, IReadOnlyList<ResumoTreinador> Treinadores,
-    IReadOnlyList<ResumoPartida> Partidas);
+    IReadOnlyList<ResumoPartida> Partidas, string? Contexto = null);
 
 /// <summary>
 /// Agente de scouting: entende o pedido em linguagem natural e consulta o banco pelas ferramentas.
@@ -56,11 +62,23 @@ public class AssistenteScout(
         var disponiveis = await competicoes.Handle(new ListarCompeticoes(), ct);
         var temporadaPadrao = disponiveis.Select(c => c.Temporada).DefaultIfEmpty(DateTime.Today.Year).Max();
         var citados = new Dictionary<int, ResumoAtleta>();
-        void Citar(IEnumerable<ResumoAtleta> atletas) { foreach (var a in atletas) citados[a.Id] = a; }
+        // IDs achados nesta resposta, para a próxima pergunta não perder o atleta (ver RespostaChat.Contexto)
+        var referencias = new Dictionary<string, string>();
+        void Referenciar(string chave, string texto) => referencias.TryAdd(chave, texto);
+        void Citar(IEnumerable<ResumoAtleta> atletas)
+        {
+            foreach (var a in atletas) { citados[a.Id] = a; Referenciar($"a{a.Id}", $"atleta {a.Nome} ({a.Clube}) id {a.Id}"); }
+        }
         var timesCitados = new Dictionary<int, ResumoTime>();
-        void CitarTimes(IEnumerable<ResumoTime> times) { foreach (var t in times) timesCitados[t.Id] = t; }
+        void CitarTimes(IEnumerable<ResumoTime> times)
+        {
+            foreach (var t in times) { timesCitados[t.Id] = t; Referenciar($"t{t.Id}", $"time {t.Nome} ({t.Competicao} {t.Temporada}) id {t.Id}"); }
+        }
         var treinadoresCitados = new Dictionary<int, ResumoTreinador>();
-        void CitarTreinadores(IEnumerable<ResumoTreinador> lista) { foreach (var t in lista) treinadoresCitados.TryAdd(t.Id, t); }
+        void CitarTreinadores(IEnumerable<ResumoTreinador> lista)
+        {
+            foreach (var t in lista) { treinadoresCitados.TryAdd(t.Id, t); Referenciar($"r{t.Id}", $"treinador {t.Nome} ({t.Clube}) id {t.Id}"); }
+        }
         var partidasCitadas = new Dictionary<int, ResumoPartida>();
 
         var ferramentas = new List<AITool>
@@ -202,7 +220,10 @@ public class AssistenteScout(
                     string Texto(int id) => $"{posicoes.GetValueOrDefault(id)} {string.Join(" ", fichas.GetValueOrDefault(id)?.Registros.Select(r => $"{r.Clube} {r.Competicao}") ?? [])}";
                     var termos = (pista ?? "").ToLowerInvariant().Split(' ', ',', StringSplitOptions.RemoveEmptyEntries).Where(t => t.Length >= 3).ToList();
                     int Acertos(int id) { var t = Texto(id).ToLowerInvariant(); return termos.Count(t.Contains); }
-                    return achados.OrderByDescending(a => Acertos(a.Id)).Take(8).Select(a => fichas.GetValueOrDefault(a.Id) is { } f
+                    var ordenados = achados.OrderByDescending(a => Acertos(a.Id)).Take(8).ToList();
+                    foreach (var a in ordenados.Take(3))
+                        Referenciar($"a{a.Id}", $"atleta {a.Nome} ({a.NomeCompleto}{(fichas.GetValueOrDefault(a.Id)?.Registros.FirstOrDefault() is { } r0 ? $", {r0.Clube}" : "")}) id {a.Id}");
+                    return ordenados.Select(a => fichas.GetValueOrDefault(a.Id) is { } f
                         ? (object)new { a.Id, a.Nome, a.NomeCompleto, f.Idade, Posicao = posicoes.GetValueOrDefault(a.Id), f.TemNota, f.Motivo,
                             Clubes = f.Registros.Take(4).Select(r => $"{r.Clube} ({r.Competicao} {r.Temporada}, {r.Jogos} jogos, {r.Minutos} min, {r.Gols} gols)") }
                         : new { a.Id, a.Nome, a.NomeCompleto }).ToList();
@@ -564,10 +585,13 @@ public class AssistenteScout(
         };
 
         var mensagens = new List<ChatMessage> { new(ChatRole.System, Instrucoes(disponiveis, temporadaPadrao)) };
-        mensagens.AddRange(conversa.TakeLast(12).Select(m => new ChatMessage(m.Papel == "user" ? ChatRole.User : ChatRole.Assistant, m.Texto)));
+        mensagens.AddRange(conversa.TakeLast(12).Select(m => m.Papel == "user"
+            ? new ChatMessage(ChatRole.User, m.Texto)
+            : new ChatMessage(ChatRole.Assistant, string.IsNullOrWhiteSpace(m.Contexto) ? m.Texto : $"{m.Texto}\n\n[IDs já encontrados: {m.Contexto}]")));
 
         var resposta = await chat.GetResponseAsync(mensagens, new ChatOptions { Tools = ferramentas, Temperature = 0.2f }, ct);
-        return new RespostaChat(resposta.Text, citados.Values.ToList(), timesCitados.Values.ToList(), treinadoresCitados.Values.ToList(), partidasCitadas.Values.ToList());
+        return new RespostaChat(resposta.Text, citados.Values.ToList(), timesCitados.Values.ToList(), treinadoresCitados.Values.ToList(), partidasCitadas.Values.ToList(),
+            referencias.Count == 0 ? null : string.Join("; ", referencias.Values.Take(12)));
     }
 
     /// <summary>Parágrafo de analista sobre o atleta, só com as nossas métricas. Guardado por 6 horas.</summary>
@@ -620,6 +644,8 @@ public class AssistenteScout(
 
         Regras:
         - Use SEMPRE as ferramentas para qualquer afirmação sobre atletas. Nunca invente nomes, notas ou números.
+        - Respostas anteriores podem terminar com [IDs já encontrados: ...]. Quando o usuário seguir no mesmo assunto ("sim", "análise dele",
+          "e o time?"), use esses IDs direto nas ferramentas. Nunca chute um ID: sem ele, procure pelo nome. Não escreva esse bloco na resposta.
         - Transforme o pedido em busca: função ("zagueiro pela esquerda" = funcao "Zagueiro esquerdo"), idade, atributos e pesos.
           Atributos disponíveis: {ChavesAtributos}.
         - Apresente cada atleta com: nome, idade, clube, competição, função, minutos e a nota de encaixe (0–100),

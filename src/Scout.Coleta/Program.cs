@@ -27,6 +27,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Scout.Application;
 using Scout.Infrastructure;
@@ -36,8 +37,12 @@ using Scout.Infrastructure.Provedor;
 ArquivoEnv.Carregar();
 var builder = Host.CreateApplicationBuilder();
 builder.Logging.AddFilter("Microsoft", LogLevel.Warning).AddFilter("System.Net.Http", LogLevel.Warning).AddFilter("Polly", LogLevel.Warning);
-builder.Services.AddScoutApplication(); // consultas usadas pelos comandos (ex.: comentar); o chat não é resolvido aqui
+builder.Services.AddScoutApplication(); // consultas usadas pelos comandos (ex.: comentar)
 builder.Services.AddScoutInfrastructure(builder.Configuration);
+// O chat só para o comando "chat" (conferir uma conversa pelo terminal); sem a chave, os outros comandos seguem normais
+if (builder.Configuration["OPENAI_API_KEY"] is { Length: > 0 } chaveIa)
+    builder.Services.AddChatClient(_ => new OpenAI.OpenAIClient(chaveIa).GetChatClient(builder.Configuration["OPENAI_MODEL"] ?? "gpt-4.1-mini").AsIChatClient())
+        .UseFunctionInvocation();
 using var host = builder.Build();
 using var escopo = host.Services.CreateScope();
 var sp = escopo.ServiceProvider;
@@ -305,6 +310,32 @@ try
             Console.WriteLine($"{est.Time} · {est.Competicao} {est.Temporada} · {est.Jogos} jogos");
             foreach (var mt in est.Metricas) Console.WriteLine($"  {mt.Posicao,2}º de {mt.Total} | {mt.Nome}: {mt.Valor} (média {mt.MediaDaLiga}) | {mt.Frase}");
             break;
+
+        case "chat" when args.Length >= 2:
+        {
+            // uma conversa de várias perguntas, separadas por "||", como a tela manda (com o contexto de IDs da resposta anterior)
+            var assistente = sp.GetRequiredService<Scout.Application.Chat.AssistenteScout>();
+            var conversa = new List<Scout.Application.Chat.MensagemChat>();
+            foreach (var pergunta in string.Join(' ', args[1..]).Split("||", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                conversa.Add(new("user", pergunta));
+                var resp = await assistente.Responder(conversa, cts.Token);
+                Console.WriteLine($"> {pergunta}\n{resp.Texto}\n  [contexto: {resp.Contexto ?? "(nenhum)"}]\n");
+                conversa.Add(new("assistant", resp.Texto, resp.Contexto));
+            }
+            break;
+        }
+
+        case "detalhe" when args.Length >= 2 && int.TryParse(args[1], out var atletaDet):
+        {
+            // o mesmo perfil que o chat pede (detalhar_atleta), para ver pelo terminal por que ele volta vazio ou com erro
+            int? tempDet = args.Length >= 3 && int.TryParse(args[2], out var t3) ? t3 : null;
+            var det = await sp.GetRequiredService<Scout.Application.IQueryHandler<Scout.Application.Consultas.ObterAtleta, Scout.Application.Consultas.DetalheAtleta?>>()
+                .Handle(new Scout.Application.Consultas.ObterAtleta(atletaDet, tempDet, ComTrajetoria: false), cts.Token);
+            if (det is null) { Console.WriteLine("Sem perfil (o chat cai na ficha)."); break; }
+            Console.WriteLine($"{det.Resumo.Nome} · {det.Resumo.Clube} · {det.Resumo.Competicao} · nota {det.Resumo.Nota} · {det.Atributos.Count} atributos · {det.Copas.Count} copas");
+            break;
+        }
 
         case "atleta" when args.Length >= 2:
             await Diagnostico.Atleta(sp.GetRequiredService<ScoutDbContext>(), string.Join(' ', args[1..]), cts.Token);

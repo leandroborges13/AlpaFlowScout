@@ -68,7 +68,7 @@ function Plataforma({ usuario, onSair }: { usuario: string; onSair: () => void }
     setCarregando(true)
     try {
       const r = await api.chat(historico)
-      setMensagens([...historico, { papel: 'assistant', texto: r.texto, atletas: r.atletas, times: r.times, treinadores: r.treinadores, partidas: r.partidas }])
+      setMensagens([...historico, { papel: 'assistant', texto: r.texto, contexto: r.contexto, atletas: r.atletas, times: r.times, treinadores: r.treinadores, partidas: r.partidas }])
     } catch (e) {
       setMensagens([...historico, { papel: 'assistant', texto: `Não consegui responder agora: ${(e as Error).message}` }])
     } finally {

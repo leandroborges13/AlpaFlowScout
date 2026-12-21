@@ -169,7 +169,7 @@ export type TimeXTime = { a: LadoTimeXTime; b: LadoTimeXTime; confrontos: Resumo
 
 export type TimesParaAtleta = { atleta: ResumoAtleta; times: EncaixeEmTime[]; observacoes: string[] }
 
-export type Mensagem = { papel: 'user' | 'assistant'; texto: string; atletas?: ResumoAtleta[]; times?: ResumoTime[]; treinadores?: ResumoTreinador[]; partidas?: ResumoPartida[] }
+export type Mensagem = { papel: 'user' | 'assistant'; texto: string; contexto?: string; atletas?: ResumoAtleta[]; times?: ResumoTime[]; treinadores?: ResumoTreinador[]; partidas?: ResumoPartida[] }
 
 /** Avisa a tela quando o login expira, para voltar à tela de entrada. */
 export const EVENTO_SESSAO_EXPIRADA = 'scout:sessao-expirada'
@@ -199,9 +199,9 @@ export const api = {
     pedir<{ nome: string }>('/api/login', { method: 'POST', body: JSON.stringify({ email, senha }) }),
   logout: () => pedir<unknown>('/api/logout', { method: 'POST' }),
   chat: (mensagens: Mensagem[]) =>
-    pedir<{ texto: string; atletas: ResumoAtleta[]; times: ResumoTime[]; treinadores: ResumoTreinador[]; partidas: ResumoPartida[] }>('/api/chat', {
+    pedir<{ texto: string; contexto?: string; atletas: ResumoAtleta[]; times: ResumoTime[]; treinadores: ResumoTreinador[]; partidas: ResumoPartida[] }>('/api/chat', {
       method: 'POST',
-      body: JSON.stringify({ mensagens: mensagens.map(({ papel, texto }) => ({ papel, texto })) }),
+      body: JSON.stringify({ mensagens: mensagens.map(({ papel, texto, contexto }) => ({ papel, texto, contexto })) }),
     }),
   atleta: (id: number, temporada: number) => pedir<DetalheAtleta>(`/api/atletas/${id}?temporada=${temporada}`),
   /** `todos`: compara com todos os jogadores de linha da liga, e não só com o setor. */
