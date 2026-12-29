@@ -206,8 +206,7 @@ public class AssistenteScout(
                 {
                     // Poucos milhares de nomes: a busca tolerante (sem acento, com erro de digitação) roda em memória
                     var atletas = await db.Atletas.AsNoTracking().Select(a => new { a.Id, a.Nome, a.NomeCompleto }).ToListAsync(ct);
-                    var achados = atletas.Select(a => (a, pontos: BuscaPorNome.PontuarAtleta(nome, a.Nome, a.NomeCompleto)))
-                        .Where(x => x.pontos > 0).OrderByDescending(x => x.pontos).Take(15).Select(x => x.a).ToList();
+                    var achados = BuscaPorNome.MelhoresAtletas(atletas, nome, a => a.Nome, a => a.NomeCompleto).Take(15).Select(x => x.Item).ToList();
                     // Clube, competição, posição e gols de cada um, para escolher o certo entre homônimos ("Arce" atacante x "Arce" meia)
                     var ids = achados.Select(a => a.Id).ToList();
                     var fichas = (await ObterFichaAtletaHandler.Fichas(db, ids, ct)).ToDictionary(f => f.Id);
@@ -217,7 +216,11 @@ public class AssistenteScout(
                         {
                             "Attacker" => "Atacante", "Midfielder" => "Meio-campista", "Defender" => "Defensor", "Goalkeeper" => "Goleiro", var p => p,
                         });
-                    string Texto(int id) => $"{posicoes.GetValueOrDefault(id)} {string.Join(" ", fichas.GetValueOrDefault(id)?.Registros.Select(r => $"{r.Clube} {r.Competicao}") ?? [])}";
+                    // Clube em que o atleta está inscrito sem nenhum minuto na base (João Marcelo no Shabab Al Ahli): vale para a pista e a IA avisa que faltam os números
+                    var semJogos = (await db.Estatisticas.AsNoTracking().Where(e => ids.Contains(e.AtletaId) && e.Minutos == 0)
+                            .Select(e => new { e.AtletaId, Clube = e.Clube.Nome, Competicao = e.Competicao.Nome, e.Temporada }).ToListAsync(ct))
+                        .OrderByDescending(e => e.Temporada).ToLookup(e => e.AtletaId, e => $"{e.Clube} ({e.Competicao} {e.Temporada})");
+                    string Texto(int id) => $"{posicoes.GetValueOrDefault(id)} {string.Join(" ", semJogos[id])} {string.Join(" ", fichas.GetValueOrDefault(id)?.Registros.Select(r => $"{r.Clube} {r.Competicao}") ?? [])}";
                     var termos = (pista ?? "").ToLowerInvariant().Split(' ', ',', StringSplitOptions.RemoveEmptyEntries).Where(t => t.Length >= 3).ToList();
                     int Acertos(int id) { var t = Texto(id).ToLowerInvariant(); return termos.Count(t.Contains); }
                     var ordenados = achados.OrderByDescending(a => Acertos(a.Id)).Take(8).ToList();
@@ -225,12 +228,15 @@ public class AssistenteScout(
                         Referenciar($"a{a.Id}", $"atleta {a.Nome} ({a.NomeCompleto}{(fichas.GetValueOrDefault(a.Id)?.Registros.FirstOrDefault() is { } r0 ? $", {r0.Clube}" : "")}) id {a.Id}");
                     return ordenados.Select(a => fichas.GetValueOrDefault(a.Id) is { } f
                         ? (object)new { a.Id, a.Nome, a.NomeCompleto, f.Idade, Posicao = posicoes.GetValueOrDefault(a.Id), f.TemNota, f.Motivo,
-                            Clubes = f.Registros.Take(4).Select(r => $"{r.Clube} ({r.Competicao} {r.Temporada}, {r.Jogos} jogos, {r.Minutos} min, {r.Gols} gols)") }
+                            Clubes = f.Registros.Take(4).Select(r => $"{r.Clube} ({r.Competicao} {r.Temporada}, {r.Jogos} jogos, {r.Minutos} min, {r.Gols} gols)"),
+                            InscritoSemNumerosNaBase = f.Idade is null ? [] : semJogos[a.Id].Take(3) }
                         : new { a.Id, a.Nome, a.NomeCompleto }).ToList();
                 },
                 "procurar_atleta_por_nome",
                 "Encontra o ID de um atleta pelo nome, com posição, clube, competição, minutos e gols de cada resultado. Sempre passe a pista que o usuário deu " +
-                "(clube, posição) e escolha o homônimo que bate com ela; sem pista, prefira o de mais minutos recentes e diga qual escolheu."),
+                "(clube, posição) e escolha o homônimo que bate com ela; sem pista, prefira o de mais minutos recentes e diga qual escolheu. " +
+                "InscritoSemNumerosNaBase: clubes em que ele está no elenco mas a base não tem os jogos; diga que faltam os números dessa passagem, nunca que ele não jogou lá. " +
+                "Se nenhum resultado tem o nome pedido, diga que não achou: nunca responda com os números de outro atleta no lugar."),
             AIFunctionFactory.Create(
                 async ([Description("Goleiro, Defesa, Meio ou Ataque")] string? posicao = null, int? idadeMaxima = null,
                        [Description("% máximo dos minutos do clube na temporada atual (padrão 30)")] int? participacaoMaxima = null,

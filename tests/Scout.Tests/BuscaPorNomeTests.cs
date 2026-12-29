@@ -19,4 +19,15 @@ public class BuscaPorNomeTests
     {
         Assert.Equal(0, BuscaPorNome.PontuarAtleta("Hulk", "K. Pascini", null));
     }
+
+    [Theory]
+    [InlineData("João Marcelo", new[] { "João Marcelo" })]          // o Markelo, uma letra diferente e do mesmo clube, fica de fora
+    [InlineData("Jahnoah Markelo", new[] { "J. Markelo" })]
+    [InlineData("Luciano Gandou", new[] { "Luciano Gondou" })]      // erro de digitação continua achando
+    [InlineData("Marcelo", new[] { "João Marcelo", "J. Markelo" })] // só um nome: segue tolerante, com a ficha de cada um
+    public void Quem_tem_o_nome_inteiro_tira_o_parecido_da_lista(string busca, string[] esperados)
+    {
+        (string Nome, string? Completo)[] base_ = [("J. Markelo", "Jahnoah Guevara Markelo"), ("João Marcelo", "João Marcelo Soares de Freitas"), ("Luciano Gondou", "Luciano Gondou"), ("Luciano", "Luciano da Rocha Neves")];
+        Assert.Equal(esperados.Order(), BuscaPorNome.MelhoresAtletas(base_, busca, a => a.Nome, a => a.Completo).Select(x => x.Item.Nome).Order());
+    }
 }

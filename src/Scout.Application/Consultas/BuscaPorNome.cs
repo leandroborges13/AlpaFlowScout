@@ -58,11 +58,24 @@ public static class BuscaPorNome
         var termos = Palavras(busca);
         var palavras = Palavras($"{nome} {completo}");
         var iniciais = System.Text.RegularExpressions.Regex.Matches(nome, @"(?<![\p{L}])(\p{L})\.").Select(m => char.ToLowerInvariant(m.Groups[1].Value.Normalize(NormalizationForm.FormD)[0])).ToHashSet();
+        // Com o nome completo no cadastro a inicial já está escrita por extenso: o "J." de Jahnoah Markelo não vale como "João"
+        iniciais.RemoveWhere(i => Palavras(completo ?? "").Any(p => p[0] == i));
         double pontos = base_;
         foreach (var t in termos.Where(t => !palavras.Any(p => Combina(t, p))))
             if (iniciais.Contains(t[0])) pontos += 0.8;
         if (termos.Count > 1 && palavras.Any(p => Combina(termos[^1], p))) pontos += 0.5;
         return pontos;
+    }
+
+    /// <summary>
+    /// Os atletas que combinam com o nome, sem quem fica um ponto (uma palavra) ou mais atrás do melhor. Com "João Marcelo" no banco,
+    /// o "J. Markelo" (uma letra de diferença) não entra na lista: ele era do mesmo clube da pista e virava a resposta.
+    /// </summary>
+    public static List<(T Item, double Pontos)> MelhoresAtletas<T>(IEnumerable<T> atletas, string busca, Func<T, string> nome, Func<T, string?> completo)
+    {
+        var achados = atletas.Select(a => (Item: a, Pontos: PontuarAtleta(busca, nome(a), completo(a)))).Where(x => x.Pontos > 0)
+            .OrderByDescending(x => x.Pontos).ToList();
+        return achados.TakeWhile(x => x.Pontos > achados[0].Pontos - 1).ToList();
     }
 
     /// <summary>Os itens que combinam com a busca, do mais parecido para o menos.</summary>
