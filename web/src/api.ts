@@ -176,20 +176,29 @@ export const EVENTO_SESSAO_EXPIRADA = 'scout:sessao-expirada'
 
 export class ErroDeAcesso extends Error {}
 
+const SEM_CONEXAO = 'o Scout ficou sem conexão. Tente de novo em um minuto.'
+
+/** Mensagem de erro para a tela. Quando o túnel cai, o Cloudflare devolve uma página HTML inteira (502, 530): ela não vai para a conversa. */
+export function mensagemDeErro(status: number, corpo: string): string {
+  if (/^\s*</.test(corpo)) return status >= 500 ? SEM_CONEXAO : `Erro ${status}`
+  try { return JSON.parse(corpo).detail ?? corpo } catch { /* texto simples */ }
+  return corpo || `Erro ${status}`
+}
+
 async function pedir<T>(url: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', ...init })
+  let r: Response
+  try {
+    r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', ...init })
+  } catch {
+    throw new Error(SEM_CONEXAO)
+  }
   if (r.status === 401 && !url.endsWith('/login')) {
     window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
     throw new ErroDeAcesso('Sua sessão expirou. Entre de novo.')
   }
   if (r.status === 429) throw new Error('Muitas tentativas. Aguarde um minuto e tente de novo.')
   if (r.status === 204) return undefined as T
-  if (!r.ok) {
-    const corpo = await r.text()
-    let mensagem = corpo
-    try { mensagem = JSON.parse(corpo).detail ?? corpo } catch { /* texto simples */ }
-    throw new Error(mensagem || `Erro ${r.status}`)
-  }
+  if (!r.ok) throw new Error(mensagemDeErro(r.status, await r.text()))
   return r.json() as Promise<T>
 }
 
